@@ -260,10 +260,11 @@ const en = {
 		},
 		folderStats: "{files} stem files · {size}",
 		missing: {
-			label: "Missing Stems folder",
+			label: "Missing stems:",
 			vocals: "{count} without vocals",
 			drums: "{count} without drums",
-			hint: "{folder}\nTracks missing stems, ready to drag into the LALAL.AI app. Click to create it: it holds links, so it takes no space, and it updates by itself as soon as a track's stems are made or found.",
+			drag: "drag into LALAL.AI",
+			hint: "Drag it into the LALAL.AI window: it takes the original tracks, with no copies. Click to open a folder with links to them.",
 		},
 	},
 	modPage: {

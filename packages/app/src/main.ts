@@ -47,10 +47,12 @@ import {
 	ipcMain,
 	Menu,
 	MenuItem,
+	nativeImage,
 	nativeTheme,
 	net,
 	protocol,
 	shell,
+	type NativeImage,
 } from "electron";
 import contextMenu from "electron-context-menu";
 import fs from "fs";
@@ -2100,13 +2102,14 @@ ipcMain.handle("stems:getReachability", async () => ({
 	unreachable: await checkStemsReachability(),
 }));
 
-// ---------- cartella "Missing Stems" ----------
+// ---------- brani senza stems ----------
 //
-// Per chi fa gli stems con l'app LALAL.AI: una cartella accanto alla libreria
-// con i collegamenti ai brani a cui mancano (vedi missing-stems.ts). Nasce la
-// prima volta che la si apre dalla pagina Stems, poi si aggiorna da sola:
-// appena gli stems di un brano compaiono (separati qui, importati o messi a
-// mano) il brano sparisce da qui.
+// Per chi fa gli stems con l'app LALAL.AI. Dalla pagina Stems si trascinano i
+// brani originali nella sua finestra: niente copie, e va bene ogni disco.
+// Dove ci sono i collegamenti fisici si può aprire anche la cartella "Missing
+// Stems", accanto alla libreria (vedi missing-stems.ts). Nasce al primo clic,
+// poi si aggiorna da sola: appena gli stems di un brano compaiono (separati
+// qui, importati o messi a mano) il brano sparisce da qui.
 
 const MISSING_STEMS_GROUPS = [
 	{ dir: "Vocals & Instrumental", role: "vocals" as const },
@@ -2130,6 +2133,9 @@ function missingStemsRoot(library: string, stemsFolder: string): string | null {
 let missingStemsTimer: ReturnType<typeof setTimeout> | null = null;
 let missingStemsRunning: Promise<unknown> = Promise.resolve();
 let missingStemsCounts: Record<string, number> = {};
+let missingStemsTracks: Record<string, string[]> = {};
+/** Immagine accanto al puntatore mentre si trascina: quella dei file audio del sistema. */
+let dragIcon: NativeImage | null = null;
 
 function scheduleMissingStemsSync(delay = 4000) {
 	if (missingStemsTimer) clearTimeout(missingStemsTimer);
@@ -2148,7 +2154,6 @@ async function syncMissingStemsFolder() {
 	if (!stemsFolder) return;
 	const library = await libraryFolder();
 	const root = missingStemsRoot(library, stemsFolder);
-	if (!root) return;
 	// cartella Stems scollegata: ogni brano sembrerebbe senza stems
 	if ((await checkStemsReachability()).includes(stemsFolder)) return;
 	// libreria su un disco di rete scollegato: si lascia la cartella com'è
@@ -2162,21 +2167,23 @@ async function syncMissingStemsFolder() {
 		tracks.map((t) => ({ id: t.id, key: trackKeyFromPath(t.path) }))
 	);
 	const counts: Record<string, number> = {};
-	const wanted = MISSING_STEMS_GROUPS.map((group) => {
-		const missing = tracks.filter((t) => !presence[t.id]?.[group.role]);
-		counts[group.role] = missing.length;
-		return { dir: path.join(root, group.dir), missing };
-	});
+	const missing: Record<string, string[]> = {};
+	for (const { role } of MISSING_STEMS_GROUPS) {
+		missing[role] = tracks
+			.filter((t) => !presence[t.id]?.[role])
+			.map((t) => t.path);
+		counts[role] = missing[role].length;
+	}
 	missingStemsCounts = counts;
+	missingStemsTracks = missing;
+	if (tracks.length && !dragIcon)
+		dragIcon = await app.getFileIcon(tracks[0].path).catch(() => null);
 	if (win && !win.isDestroyed())
 		win.webContents.send("stems:missingChanged", { root, counts });
 	// solo i numeri, finché l'utente non apre la cartella
-	if (!db.getSetting("missingStemsFolder")) return;
-	for (const { dir, missing } of wanted)
-		await syncLinks(
-			dir,
-			missing.map((t) => t.path)
-		);
+	if (!root || !db.getSetting("missingStemsFolder")) return;
+	for (const { dir, role } of MISSING_STEMS_GROUPS)
+		await syncLinks(path.join(root, dir), missing[role]);
 }
 
 /** Gli stems possono comparire anche da fuori (importati, copiati a mano): la cartella si osserva. */
@@ -2209,10 +2216,27 @@ function watchStemsFolder(folder?: string | null) {
 ipcMain.handle("stems:getMissingFolder", async () => {
 	const db = await stemsDb();
 	const stemsFolder = db.getSetting("stemsFolder");
-	const root = stemsFolder
-		? missingStemsRoot(await libraryFolder(), stemsFolder)
-		: null;
-	return root ? { root, counts: missingStemsCounts } : null;
+	const library = await libraryFolder();
+	if (!stemsFolder || !library) return null;
+	return {
+		root: missingStemsRoot(library, stemsFolder),
+		counts: missingStemsCounts,
+	};
+});
+
+ipcMain.on("stems:dragMissing", (event, role: string) => {
+	const files = missingStemsTracks[role] ?? [];
+	if (!files.length || libraryUnreachable) return;
+	event.sender.startDrag({
+		file: files[0],
+		files,
+		icon:
+			dragIcon && !dragIcon.isEmpty()
+				? dragIcon
+				: nativeImage.createFromPath(
+						join(app.getAppPath(), "build", "icon.png")
+					),
+	});
 });
 
 ipcMain.handle("stems:openMissingFolder", async (_, role?: string) => {
@@ -2221,18 +2245,17 @@ ipcMain.handle("stems:openMissingFolder", async (_, role?: string) => {
 	const root = stemsFolder
 		? missingStemsRoot(await libraryFolder(), stemsFolder)
 		: null;
-	if (!root) return false;
+	if (!root) throw new Error(text("noMissingFolder"));
 	const group = MISSING_STEMS_GROUPS.find((g) => g.role === role);
-	if (!db.getSetting("missingStemsFolder")) {
-		db.setSetting("missingStemsFolder", "on");
-		try {
-			await syncMissingStemsFolder();
-		} catch (error) {
-			db.setSetting("missingStemsFolder", "");
-			throw error instanceof LinksUnsupported
-				? new Error(text("noLinks"))
-				: error;
-		}
+	db.setSetting("missingStemsFolder", "on");
+	try {
+		// anche se c'è già: la libreria può essere passata su un altro disco
+		await syncMissingStemsFolder();
+	} catch (error) {
+		db.setSetting("missingStemsFolder", "");
+		throw error instanceof LinksUnsupported
+			? new Error(text("noMissingFolder"))
+			: error;
 	}
 	const dir = group ? path.join(root, group.dir) : root;
 	await fs.promises.mkdir(dir, { recursive: true });

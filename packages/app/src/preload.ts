@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("api", {
 		// whitelist channels
 		const validChannels = [
 			"openStemsFolder",
+			"stems:dragMissing",
 			"app:setTheme",
 			"app:setLanguage",
 		];

@@ -47,7 +47,7 @@ keeps the packages it installs in a folder of its own.
 <p align="center"><img src="docs/stems.webp" width="100%" alt="The Stems page, with the choice between this computer and LALAL.AI"></p>
 
 - **This computer**: free, and your tracks stay with you. The first time it downloads PyTorch, audio-separator and the models: about 3.5 GB with an NVIDIA card, 600 MB with lighter models without one. After that it works offline.
-- **LALAL.AI**: uses the minutes of your own account, with your own key. You can also import stems you already made with the LALAL.AI app.
+- **LALAL.AI**: uses the minutes of your own account, with your own key. With the LALAL.AI app, drag the tracks that still miss their stems from this page into its window, then import what it made.
 
 Every track shows which stems it has. From there one click copies the prepared file to the drive, in `RX3_STEMS`. To play them the console needs the mod.
 

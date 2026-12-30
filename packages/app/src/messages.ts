@@ -28,8 +28,8 @@ const MESSAGES = {
 			"The stems folder can't be reached: {folders}. Check that the drive is on and connected.",
 		noPreparedStem:
 			"There is no prepared vocal stem for this track. Separate it first, then try again.",
-		noLinks:
-			"This drive can't hold the Missing Stems folder: it needs links to your tracks, which exFAT, FAT32 and many network folders don't have.",
+		noMissingFolder:
+			"The Missing Stems folder can't be made on this drive. Drag this item into the LALAL.AI window instead: it works on every drive.",
 	},
 	it: {
 		unsavedSamples: "Il lavoro sui campioni non è ancora salvato",
@@ -58,8 +58,8 @@ const MESSAGES = {
 			"La cartella degli stems non si raggiunge: {folders}. Controlla che il disco sia acceso e collegato.",
 		noPreparedStem:
 			"Per questo brano non c'è uno stem vocale preparato. Separalo e riprova.",
-		noLinks:
-			"Su questo disco la cartella Missing Stems non si può creare: servono i collegamenti ai brani, che exFAT, FAT32 e molte cartelle di rete non hanno.",
+		noMissingFolder:
+			"Su questo disco la cartella Missing Stems non si può creare. Trascina questa voce nella finestra di LALAL.AI: funziona su ogni disco.",
 	},
 };
 

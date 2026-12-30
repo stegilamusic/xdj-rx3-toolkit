@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+	dragMissingStems,
 	loadMissingStems,
 	missingStems,
 	openMissingStems,
@@ -471,29 +472,27 @@ onBeforeUnmount(() => {
 			}}</span>
 		</p>
 
-		<!-- brani senza stems, divisi per stem mancante: per l'app LALAL.AI quando i minuti API finiscono -->
-		<p
-			v-if="missingStems.root"
-			class="secondary-text stems-page__missing"
-			:title="t('stemsPage.missing.hint', { folder: missingStems.root })"
-		>
-			<i class="material-icons">folder_special</i>
-			<span>{{ t("stemsPage.missing.label") }}:</span>
-			<button class="stems-page__missing-link" @click="openMissing('vocals')">
+		<!-- brani senza stems, da trascinare nell'app LALAL.AI -->
+		<p v-if="missingStems.counts" class="secondary-text stems-page__missing">
+			<span>{{ t("stemsPage.missing.label") }}</span>
+			<button
+				v-for="role in ['vocals', 'drums'] as const"
+				:key="role"
+				class="stems-page__missing-item"
+				:draggable="!!missingStems.counts[role]"
+				:disabled="!missingStems.counts[role]"
+				:title="t('stemsPage.missing.hint')"
+				@dragstart.prevent="dragMissingStems(role)"
+				@click="openMissing(role)"
+			>
+				<i class="material-icons" aria-hidden="true">drag_indicator</i>
 				{{
-					t("stemsPage.missing.vocals", {
-						count: missingStems.counts.vocals ?? "…",
+					t(`stemsPage.missing.${role}`, {
+						count: missingStems.counts[role] ?? "…",
 					})
 				}}
 			</button>
-			<span aria-hidden="true">·</span>
-			<button class="stems-page__missing-link" @click="openMissing('drums')">
-				{{
-					t("stemsPage.missing.drums", {
-						count: missingStems.counts.drums ?? "…",
-					})
-				}}
-			</button>
+			<span>{{ t("stemsPage.missing.drag") }}</span>
 		</p>
 
 		<div v-if="scanActivity.active" class="stems-page__scan-activity">
@@ -853,20 +852,29 @@ onBeforeUnmount(() => {
 	gap: 0.375rem;
 	margin: -0.5rem 0 1rem;
 }
-.stems-page__missing .material-icons {
-	font-size: 18px;
-}
-.stems-page__missing-link {
-	padding: 0;
+.stems-page__missing-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.125rem;
+	padding: 0.25rem 0.75rem 0.25rem 0.375rem;
 	border: 0;
-	background: none;
+	border-radius: 999px;
+	background: var(--secondary-background);
 	color: var(--foreground);
 	font: inherit;
 	font-weight: 700;
-	cursor: pointer;
+	cursor: grab;
 }
-.stems-page__missing-link:hover {
-	text-decoration: underline;
+.stems-page__missing-item:hover:enabled {
+	background: var(--surface-hover);
+}
+.stems-page__missing-item:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+.stems-page__missing-item .material-icons {
+	font-size: 16px;
+	opacity: 0.6;
 }
 .stems-page__scan-activity {
 	margin-bottom: 1rem;

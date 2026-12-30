@@ -50,6 +50,9 @@ export async function syncLinks(
 			const { code } = error as NodeJS.ErrnoException;
 			// brano sparito nel frattempo, o già messo: si va avanti
 			if (code === "ENOENT" || code === "EEXIST") continue;
+			// niente cartelle vuote su un disco dove non servono
+			for (const empty of [dir, path.dirname(dir)])
+				await fs.promises.rmdir(empty).catch(() => undefined);
 			throw new LinksUnsupported(code);
 		}
 	}

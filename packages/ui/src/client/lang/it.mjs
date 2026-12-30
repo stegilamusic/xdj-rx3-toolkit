@@ -261,10 +261,11 @@ const it = {
 		},
 		folderStats: "{files} file stems · {size}",
 		missing: {
-			label: "Cartella Missing Stems",
+			label: "Stems mancanti:",
 			vocals: "{count} senza voce",
 			drums: "{count} senza batteria",
-			hint: "{folder}\nI brani a cui mancano gli stems, pronti da trascinare nell'app LALAL.AI. Clicca per crearla: contiene collegamenti, quindi non occupa spazio, e si aggiorna da sola appena gli stems di un brano vengono creati o trovati.",
+			drag: "trascina in LALAL.AI",
+			hint: "Trascina la voce nella finestra di LALAL.AI: prende i brani originali, senza farne copie. Con un clic si apre una cartella con i loro collegamenti.",
 		},
 	},
 	modPage: {

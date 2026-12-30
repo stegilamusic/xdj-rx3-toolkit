@@ -50,7 +50,12 @@ describe("cartella Missing Stems", () => {
 		await expect(syncLinks(dir, [track("A.flac")])).rejects.toThrow(
 			LinksUnsupported
 		);
-		expect(fs.readdirSync(dir)).toEqual([]);
+		// né cartelle vuote, né file altrui persi
+		expect(fs.existsSync(path.dirname(dir))).toBe(false);
+		fs.mkdirSync(dir, { recursive: true });
+		fs.writeFileSync(path.join(dir, "mio.wav"), "mio");
+		await expect(syncLinks(dir, [track("A.flac")])).rejects.toThrow();
+		expect(fs.readdirSync(dir)).toEqual(["mio.wav"]);
 	});
 
 	it("un brano sparito nel frattempo non ferma gli altri", async () => {

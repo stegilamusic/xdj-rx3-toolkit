@@ -47,7 +47,7 @@ pacchetti che installa in una cartella sua.
 <p align="center"><img src="docs/stems.webp" width="100%" alt="La pagina Stems, con la scelta tra questo computer e LALAL.AI"></p>
 
 - **Questo computer**: gratis, e i brani restano da te. La prima volta scarica PyTorch, audio-separator e i modelli: circa 3,5 GB con una scheda NVIDIA, 600 MB con modelli più leggeri senza. Poi funziona anche senza internet.
-- **LALAL.AI**: usa i minuti del tuo account, con la tua chiave. Puoi anche importare gli stems già fatti con l'app LALAL.AI.
+- **LALAL.AI**: usa i minuti del tuo account, con la tua chiave. Con l'app LALAL.AI, trascina da questa pagina alla sua finestra i brani a cui mancano gli stems, poi importa quelli pronti.
 
 Ogni brano mostra quali stems ha. Da lì, con un clic, il file preparato va sulla chiavetta, in `RX3_STEMS`. Per suonarli la console ha bisogno della mod.
 
