@@ -1,15 +1,15 @@
-import got from "got";
+import got, { type Got } from "got";
 import fs from "fs";
 import { mkdir } from "fs/promises";
 import { join, basename, extname } from "path";
 import { pipeline } from "stream/promises";
+import { getCACertificates } from "tls";
 
 /**
  * Gestione stems (vocal/inst/drums) via LALAL.AI, usata sia per
  * mostrare in libreria quali stems esistono per un brano, sia come
  * base per generare il file .rx3stem letto dalla mod RX3
- * (la codifica binaria finale resta a cura di rx3-toolkit, vedi
- * exportStemToUsb in gui/src/main.ts). Il basso non e' supportato
+ * (la codifica binaria finale resta a cura di rx3-bridge/rx3stem.py). Il basso non e' supportato
  * come stem separato dalla console (ne' dalla mod RX3 ne' da questa
  * app): resta sempre dentro l'instrumentale ricostruito in console.
  */
@@ -110,9 +110,23 @@ export async function getStemPresence(
 // ---------- client LALAL.AI ----------
 
 const LALAL_BASE = "https://www.lalal.ai/api";
-// Istanza got con verifica SSL disabilitata: lalal.ai usa una catena di
-// certificati che Node.js (embedded in Electron) non riesce sempre a validare.
-const lalalGot = got.extend({ https: { rejectUnauthorized: false } });
+// Gli antivirus che controllano il traffico lo firmano con un certificato loro:
+// il sistema lo conosce, Node da solo no. Ci si fida di tutti e due gli elenchi,
+// e il controllo resta acceso perché qui passa la chiave dell'utente.
+let client: Got | undefined;
+function lalal(): Got {
+	client ??= got.extend({
+		https: {
+			certificateAuthority: [
+				...new Set([
+					...getCACertificates("default"),
+					...getCACertificates("system"),
+				]),
+			],
+		},
+	});
+	return client;
+}
 // La nostra nomenclatura (vocals/drums) verso quella di LALAL.AI ("drum", non "drums").
 const LALAL_STEM_PARAM: Record<"vocals" | "drums", string> = {
 	vocals: "vocals",
@@ -147,7 +161,7 @@ export interface LalalLimits {
  * l'header Authorization ma con la chiave in query string).
  */
 export async function lalalGetLimits(apiKey: string): Promise<LalalLimits> {
-	const res = await lalalGot(`https://www.lalal.ai/billing/get-limits/`, {
+	const res = await lalal()(`https://www.lalal.ai/billing/get-limits/`, {
 		searchParams: { key: apiKey },
 		responseType: "json",
 	}).json<any>();
@@ -170,7 +184,7 @@ async function lalalUpload(
 ): Promise<{ id: string; size: number; duration: number }> {
 	const name = basename(filePath);
 	const body = await fs.promises.readFile(filePath);
-	const res = await lalalGot
+	const res = await lalal()
 		.post(`${LALAL_BASE}/upload/`, {
 			headers: {
 				...authHeaders(apiKey),
@@ -190,7 +204,7 @@ async function lalalStartSplit(
 	id: string,
 	stem: string
 ): Promise<void> {
-	const res = await lalalGot
+	const res = await lalal()
 		.post(`${LALAL_BASE}/split/`, {
 			headers: authHeaders(apiKey),
 			form: { params: JSON.stringify([{ id, stem }]) },
@@ -217,7 +231,7 @@ async function lalalCheck(
 	apiKey: string,
 	id: string
 ): Promise<LalalCheckResult> {
-	const res = await lalalGot
+	const res = await lalal()
 		.post(`${LALAL_BASE}/check/`, {
 			headers: authHeaders(apiKey),
 			form: { id },
@@ -261,7 +275,7 @@ async function lalalPollUntilDone(
 
 async function downloadTo(url: string, destPath: string): Promise<void> {
 	await mkdir(join(destPath, ".."), { recursive: true });
-	await pipeline(lalalGot.stream(url), fs.createWriteStream(destPath));
+	await pipeline(lalal().stream(url), fs.createWriteStream(destPath));
 }
 
 function extFromUrl(url: string): string {
