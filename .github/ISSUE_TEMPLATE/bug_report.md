@@ -1,27 +1,25 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something does not work
 title: ""
 labels: bug
 assignees: ""
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+<!-- Do not attach firmware, keys, autoexec.bin, music or stems. -->
 
-**To Reproduce**
-Steps to reproduce the behavior:
+**What happened**
 
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**How to repeat it**
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+1.
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**What you expected**
 
-**Additional context**
-Add any other context about the problem here.
+**Your computer**
+
+- System: Windows, macOS or Linux, and its version
+- RX3 Toolkit version (About page):
+- For stems and mods, Python version and graphics card:
+
+**Screenshots or messages**
