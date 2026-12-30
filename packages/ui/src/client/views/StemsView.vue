@@ -29,6 +29,7 @@ import { toast } from "@/utils/toasts";
 import { errorText } from "@/utils/error-text";
 import { loadLibraryFolder } from "@/utils/library-background";
 import StemEngine from "@/components/stems/StemEngine.vue";
+import StemDrive from "@/components/stems/StemDrive.vue";
 import StemPreview from "@/components/stems/StemPreview.vue";
 import { libraryNav } from "@/utils/library-nav";
 import UnreachableNotice from "@/components/globals/UnreachableNotice.vue";
@@ -494,6 +495,8 @@ onBeforeUnmount(() => {
 			</button>
 			<span>{{ t("stemsPage.missing.drag") }}</span>
 		</p>
+
+		<StemDrive />
 
 		<div v-if="scanActivity.active" class="stems-page__scan-activity">
 			<p class="stems-page__scan-activity-label">

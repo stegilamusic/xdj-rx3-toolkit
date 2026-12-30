@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("api", {
 			"stems:scanProgress",
 			"stems:importProgress",
 			"stems:missingChanged",
+			"stems:driveProgress",
 			"stems:reachability",
 			"toolkit:setupProgress",
 		];
@@ -91,6 +92,10 @@ contextBridge.exposeInMainWorld("api", {
 			"stems:scanAndPrepare",
 			"stems:getFolderStats",
 			"stems:exportToUsb",
+			"stems:getDrive",
+			"stems:useDrive",
+			"stems:copyToDrive",
+			"stems:cancelDriveCopy",
 			"toolkit:status",
 			"toolkit:setup",
 			"toolkit:call",

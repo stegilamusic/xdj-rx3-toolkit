@@ -13,6 +13,28 @@
 		if (event.key === "locale") window.i18n.setLanguage(event.newValue || "en");
 	});
 
+	// Gli stems hanno già la loro pagina nell'app, che li copia sulla chiavetta:
+	// qui non c'è una seconda sezione.
+	document.getElementById("tab-stems").remove();
+	var toStems = document.querySelector("#installation [data-go='stems']");
+	toStems.removeAttribute("data-go");
+	toStems.addEventListener("click", function () {
+		window.parent.location.hash = "#/stems";
+	});
+	var assets = document.getElementById("installation-assets");
+	new MutationObserver(function () {
+		var hidden = ["nav.stems", "install.stemsOutput", "stems.quality"].map(
+			function (key) {
+				return window.i18n.t(key);
+			}
+		);
+		assets.querySelectorAll("dt").forEach(function (term) {
+			if (hidden.indexOf(term.textContent) < 0) return;
+			term.nextElementSibling.remove();
+			term.remove();
+		});
+	}).observe(assets, { childList: true });
+
 	// le schede stanno in riga: le frecce sono sinistra e destra
 	nav.setAttribute("aria-orientation", "horizontal");
 	nav.addEventListener("keydown", function (event) {
@@ -50,6 +72,8 @@
 	// si riapre con l'ultima chiavetta usata, se è collegata
 	window.addEventListener("rx3drive", function (event) {
 		localStorage.setItem(LAST_DRIVE, event.detail.path);
+		// la stessa chiavetta vale per la pagina Stems
+		window.parent.api.invoke("stems:useDrive", event.detail.path);
 	});
 	var connection = document.getElementById("connection");
 	var opened = new MutationObserver(async function () {
@@ -66,7 +90,5 @@
 	// l'app passa a un'altra pagina: gli ascolti si fermano
 	window.addEventListener("toolkithide", function () {
 		document.getElementById("samples-stop").click();
-		var play = document.querySelector("#stems-listen .transport button");
-		if (play && play.title === window.i18n.t("stems.listenPause")) play.click();
 	});
 })();

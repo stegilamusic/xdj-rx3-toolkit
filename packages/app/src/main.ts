@@ -8,6 +8,12 @@ import {
 	copyLalalStem,
 	findLalalStems,
 } from "./lalal-import.js";
+import {
+	copyStem,
+	missingSpace,
+	planDrive,
+	stemTarget,
+} from "./drive-stems.js";
 import { LinksUnsupported, syncLinks } from "./missing-stems.js";
 import {
 	scanLibrary,
@@ -1394,19 +1400,6 @@ ipcMain.handle("stems:importFromLalal", () => {
 	return lalalImportRunning;
 });
 
-ipcMain.handle("stems:selectUsbPath", async () => {
-	if (!win) return null;
-	const db = await stemsDb();
-	const result = await dialog.showOpenDialog(win, {
-		title: text("usbDrive"),
-		defaultPath: db.getSetting("usbPath") || undefined,
-		properties: ["openDirectory"],
-	});
-	const folder = result.filePaths[0];
-	if (folder) db.setSetting("usbPath", folder);
-	return folder || null;
-});
-
 /**
  * True se il brano ha gia' il suo .rx3stem pronto (cartella preparedStemsDir).
  * Avere il .rx3stem implica avere anche il vocal audio separato: e' lui che
@@ -2270,42 +2263,125 @@ ipcMain.handle("stems:getFolderStats", async () => {
 	return folderStats(stemsFolder);
 });
 
-/**
- * Copia sulla chiavetta USB della console il .rx3stem gia' preparato per il
- * brano (cartella RX3_STEMS, creata se manca): a questo punto non serve piu'
- * lo script, solo una copia del file gia' pronto.
- */
+// ---------- stems sulla chiavetta della console (vedi drive-stems.ts) ----------
+
+/** Il .rx3stem pronto di un brano della libreria, o null. */
+async function preparedStem(
+	trackPath: string,
+	rx3StemsFolder?: string | null
+): Promise<string | null> {
+	const key = trackKeyFromPath(trackPath);
+	const dir = preparedStemsDir(key, rx3StemsFolder);
+	const files = await fs.promises.readdir(dir).catch(() => [] as string[]);
+	const file =
+		files.find((f) => f === `${key}.rx3stem`) ??
+		files.find((f) => f.toLowerCase().endsWith(".rx3stem"));
+	return file ? join(dir, file) : null;
+}
+
+async function chooseUsbPath(): Promise<string | null> {
+	if (!win) return null;
+	const db = await stemsDb();
+	const result = await dialog.showOpenDialog(win, {
+		title: text("usbDrive"),
+		defaultPath: db.getSetting("usbPath") || undefined,
+		properties: ["openDirectory"],
+	});
+	const folder = result.filePaths[0];
+	if (folder) db.setSetting("usbPath", folder);
+	return folder || null;
+}
+
+const driveName = (drive: string) =>
+	basename(drive) || drive.replace(/[\\/]+$/, "");
+
+async function drivePlan(drive: string) {
+	const db = await stemsDb();
+	const folder = db.getSetting("rx3StemsFolder");
+	return planDrive(
+		drive,
+		db.getAllTracks().map((track) => track.path),
+		(track) => preparedStem(track, folder)
+	);
+}
+
+ipcMain.handle("stems:selectUsbPath", chooseUsbPath);
+
+/** La pagina Mod usa la stessa chiavetta. */
+ipcMain.handle("stems:useDrive", async (_, drive: string) => {
+	if (await isFolderReachable(drive))
+		(await stemsDb()).setSetting("usbPath", drive);
+});
+
+ipcMain.handle("stems:getDrive", async () => {
+	const drive = (await stemsDb()).getSetting("usbPath");
+	if (!drive) return null;
+	const connected = await isFolderReachable(drive);
+	// stems non raggiungibili: i numeri sarebbero sbagliati
+	if (!connected || (await unreachableStemsFolders()).length)
+		return { name: driveName(drive), connected, tracks: 0, done: 0, ready: 0 };
+	const { tracks, done, copies } = await drivePlan(drive);
+	return {
+		name: driveName(drive),
+		connected,
+		tracks,
+		done,
+		ready: copies.length,
+		bytes: copies.reduce((sum, { bytes }) => sum + bytes, 0),
+	};
+});
+
+let driveCopy: { cancelled: boolean } | null = null;
+
+/** Copia sulla chiavetta gli stems pronti dei brani esportati da rekordbox. */
+ipcMain.handle("stems:copyToDrive", async (event) => {
+	if (driveCopy) return { copied: 0 };
+	const job = { cancelled: false };
+	driveCopy = job;
+	try {
+		await assertStemsFoldersReachable();
+		const drive = (await stemsDb()).getSetting("usbPath");
+		if (!drive || !(await isFolderReachable(drive)))
+			throw new Error(text("driveMissing"));
+		const { copies } = await drivePlan(drive);
+		const missing = await missingSpace(drive, copies);
+		if (missing)
+			throw new Error(
+				text("driveFull", { size: `${Math.ceil(missing / 1e6)} MB` })
+			);
+		let copied = 0;
+		for (const copy of copies) {
+			if (job.cancelled) break;
+			event.sender.send("stems:driveProgress", {
+				current: copied + 1,
+				total: copies.length,
+			});
+			await copyStem(copy);
+			copied++;
+		}
+		return { copied, cancelled: job.cancelled };
+	} finally {
+		driveCopy = null;
+	}
+});
+
+ipcMain.handle("stems:cancelDriveCopy", () => {
+	if (driveCopy) driveCopy.cancelled = true;
+});
+
+/** Un brano solo, dal suo menu: anche prima di averlo esportato da rekordbox. */
 ipcMain.handle("stems:exportToUsb", async (_, trackId: number) => {
 	await assertStemsFoldersReachable();
 	const db = await stemsDb();
-	let usbPath = db.getSetting("usbPath");
-	if (!usbPath && win) {
-		const result = await dialog.showOpenDialog(win, {
-			title: text("usbDrive"),
-			properties: ["openDirectory"],
-		});
-		usbPath = result.filePaths[0];
-		if (usbPath) db.setSetting("usbPath", usbPath);
-	}
-	if (!usbPath) return { cancelled: true };
-
+	const drive = db.getSetting("usbPath") || (await chooseUsbPath());
+	if (!drive) return { cancelled: true };
 	const track = db.getTrackById(trackId);
 	if (!track) throw new Error(text("trackMissing"));
-	const trackKey = trackKeyFromPath(track.path);
-	const outDir = preparedStemsDir(trackKey, db.getSetting("rx3StemsFolder"));
-	const files = await fs.promises.readdir(outDir).catch(() => [] as string[]);
-	const stemFile =
-		files.find((f) => f === `${trackKey}.rx3stem`) ??
-		files.find((f) => f.toLowerCase().endsWith(".rx3stem"));
-	if (!stemFile) throw new Error(text("noPreparedStem"));
-
-	const destDir = join(usbPath, "RX3_STEMS");
-	await fs.promises.mkdir(destDir, { recursive: true });
-	await fs.promises.copyFile(
-		join(outDir, stemFile),
-		join(destDir, basename(stemFile))
-	);
-	return { cancelled: false, usbPath, file: stemFile };
+	const from = await preparedStem(track.path, db.getSetting("rx3StemsFolder"));
+	if (!from) throw new Error(text("noPreparedStem"));
+	if (!(await isFolderReachable(drive))) throw new Error(text("driveMissing"));
+	await copyStem({ from, to: await stemTarget(drive, track.path) });
+	return { cancelled: false };
 });
 
 // Pagina "Mod": il toolkit della mod RX3 (resources/rx3-mods)

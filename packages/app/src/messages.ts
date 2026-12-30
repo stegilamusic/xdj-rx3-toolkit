@@ -30,6 +30,9 @@ const MESSAGES = {
 			"There is no prepared vocal stem for this track. Separate it first, then try again.",
 		noMissingFolder:
 			"The Missing Stems folder can't be made on this drive. Drag this item into the LALAL.AI window instead: it works on every drive.",
+		driveMissing:
+			"The USB drive isn't connected. Plug it in or choose another one.",
+		driveFull: "Not enough space on the USB drive: {size} more needed.",
 	},
 	it: {
 		unsavedSamples: "Il lavoro sui campioni non è ancora salvato",
@@ -60,6 +63,9 @@ const MESSAGES = {
 			"Per questo brano non c'è uno stem vocale preparato. Separalo e riprova.",
 		noMissingFolder:
 			"Su questo disco la cartella Missing Stems non si può creare. Trascina questa voce nella finestra di LALAL.AI: funziona su ogni disco.",
+		driveMissing:
+			"La chiavetta USB non è collegata. Inseriscila o scegline un'altra.",
+		driveFull: "Sulla chiavetta USB manca spazio: servono altri {size}.",
 	},
 };
 

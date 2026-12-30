@@ -49,7 +49,7 @@ keeps the packages it installs in a folder of its own.
 - **This computer**: free, and your tracks stay with you. The first time it downloads PyTorch, audio-separator and the models: about 3.5 GB with an NVIDIA card, 600 MB with lighter models without one. After that it works offline.
 - **LALAL.AI**: uses the minutes of your own account, with your own key. With the LALAL.AI app, drag the tracks that still miss their stems from this page into its window, then import what it made.
 
-Every track shows which stems it has. From there one click copies the prepared file to the drive, in `RX3_STEMS`. To play them the console needs the mod.
+Every track shows which stems it has. Choose your USB drive and the page tells how many of the tracks rekordbox exported to it have their stems there. One click copies the ones that are ready, in `RX3_STEMS`. To play them the console needs the mod.
 
 ## The mod
 
@@ -59,7 +59,7 @@ The mod lives on the USB drive. The console starts with it only while that drive
 it was.
 
 > [!CAUTION]
-> The mod is unofficial and can crash the player. So far it has run in the emulator with firmware 1.20, not on a real XDJ-RX3. Try it at home first, at your own risk.
+> The mod is unofficial and can crash the player. This version has run only in the emulator, with firmware 1.20. Earlier ones were tried on a real XDJ-RX3, and once the sound stopped while the decks kept playing: the cause is not known yet. Try it at home first, at your own risk.
 
 > [!IMPORTANT]
 > **No firmware and no key are included.** To prepare the drive the app needs the console's key. You can take it from the open source package on the manufacturer's own

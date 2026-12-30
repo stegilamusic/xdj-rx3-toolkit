@@ -267,6 +267,18 @@ const it = {
 			drag: "trascina in LALAL.AI",
 			hint: "Trascina la voce nella finestra di LALAL.AI: prende i brani originali, senza farne copie. Con un clic si apre una cartella con i loro collegamenti.",
 		},
+		drive: {
+			label: "Chiavetta USB:",
+			choose: "Scegli una chiavetta",
+			status: "{done} brani su {tracks} hanno gli stems",
+			copy: "Copia {count} · {size}",
+			hint: "Copia gli stems già pronti dei brani che rekordbox ha esportato su questa chiavetta.",
+			copying: "Copia {current} di {total}…",
+			copied: "Stems copiati sulla chiavetta: {count}",
+			failed: "Copia sulla chiavetta USB non riuscita",
+			away: "non collegata",
+			empty: "nessun brano esportato da rekordbox",
+		},
 	},
 	modPage: {
 		title: "Mod console RX3",

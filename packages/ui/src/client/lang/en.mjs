@@ -266,6 +266,18 @@ const en = {
 			drag: "drag into LALAL.AI",
 			hint: "Drag it into the LALAL.AI window: it takes the original tracks, with no copies. Click to open a folder with links to them.",
 		},
+		drive: {
+			label: "USB drive:",
+			choose: "Choose a drive",
+			status: "{done} of {tracks} tracks have stems",
+			copy: "Copy {count} · {size}",
+			hint: "Copies the stems that are ready, for the tracks rekordbox exported to this drive.",
+			copying: "Copying {current} of {total}…",
+			copied: "Stems copied to the drive: {count}",
+			failed: "Copying to the USB drive failed",
+			away: "not connected",
+			empty: "no tracks exported from rekordbox yet",
+		},
 	},
 	modPage: {
 		title: "RX3 console mod",
