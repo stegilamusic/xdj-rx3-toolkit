@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import mic from "@/assets/stems/vocals.svg?url";
-import piano from "@/assets/stems/instrumental.svg?url";
+import vocals from "@/assets/stems/vocals.svg?url";
+import instrumental from "@/assets/stems/instrumental.svg?url";
 import drums from "@/assets/stems/drums.svg?url";
 
 interface Props {
@@ -10,27 +10,17 @@ interface Props {
 
 const { role } = defineProps<Props>();
 
-const maskImage = computed(() => {
-	switch (role) {
-		case "vocals":
-			return mic;
-		case "drums":
-			return drums;
-		case "instrumental":
-			return piano;
-		default:
-			return mic;
-	}
-});
+const ICONS: Record<string, string> = { vocals, instrumental, drums };
+
+// tra virgolette: un SVG incluso nella pagina contiene caratteri che url() da
+// solo non accetta
+const mask = computed(() => `url("${ICONS[role] ?? vocals}")`);
 </script>
 
 <template>
 	<span
 		class="stem-icon"
-		:style="{
-			'-webkit-mask-image': `url(${maskImage})`,
-			'mask-image': `url(${maskImage})`,
-		}"
+		:style="{ '-webkit-mask-image': mask, 'mask-image': mask }"
 		aria-hidden="true"
 	/>
 </template>

@@ -21,6 +21,13 @@
 	toStems.addEventListener("click", function () {
 		window.parent.location.hash = "#/stems";
 	});
+	document
+		.getElementById("job-next")
+		.addEventListener("click", function (event) {
+			if (event.currentTarget.dataset.destination !== "stems") return;
+			event.stopImmediatePropagation();
+			window.parent.location.hash = "#/stems";
+		});
 	var assets = document.getElementById("installation-assets");
 	new MutationObserver(function () {
 		var hidden = ["nav.stems", "install.stemsOutput", "stems.quality"].map(
@@ -63,6 +70,12 @@
 		window.rx3.watchJob();
 		tasks.dispatchEvent(new Event("close"));
 	};
+	// lo stesso testo non si ripete ("Done", "Done")
+	var message = document.getElementById("job-message");
+	var detail = document.getElementById("job-detail");
+	new MutationObserver(function () {
+		detail.hidden = detail.textContent === message.textContent;
+	}).observe(message.parentElement, { childList: true, subtree: true });
 	// può averla avviata la pagina Stems dell'app
 	window.addEventListener("toolkitshow", async function () {
 		var job = window.rx3 && (await window.rx3.ask("job_status"));

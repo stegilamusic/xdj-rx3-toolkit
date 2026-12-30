@@ -753,8 +753,6 @@ onBeforeUnmount(() => {
 .stem-toggle .stem-toggle__icon {
 	width: 20px;
 	height: 20px;
-	-webkit-mask-size: 200%;
-	mask-size: 200%;
 }
 .stem-toggle:not(.is-on) .stem-toggle__icon {
 	opacity: 0.6;

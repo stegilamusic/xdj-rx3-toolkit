@@ -794,9 +794,12 @@ input[type="checkbox"]:disabled {
 .screen-state[data-tone="error"] {
 	background-color: var(--danger-soft);
 }
-.pad.empty {
-	border-color: #7c7c7c;
-	background: none;
+/* un errore si vede anche se la pagina è stata scorsa */
+.screen-state[data-tone="error"] {
+	position: sticky;
+	top: calc(-1 * var(--s4));
+	z-index: 3;
+	background: linear-gradient(var(--danger-soft) 0 0) var(--body);
 }
 dialog,
 #failure {
@@ -813,4 +816,382 @@ dialog,
 /* la lingua si cambia nelle impostazioni dell'app */
 #terms-language {
 	display: none;
+}
+
+/* Samples (pads.js): la banca su una riga, i pad grandi con il loro colore e
+   le impostazioni del pad scelto accanto. */
+.bank-settings.card {
+	padding: 0;
+	background: none;
+	gap: 12px 16px;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+}
+.bank-settings > * {
+	grid-column: 1 / -1;
+}
+.bank-settings > .row {
+	gap: 8px;
+}
+.bank-settings label {
+	margin-left: 8px;
+	color: var(--muted);
+}
+.bank-settings .row > input[type="text"],
+.bank-settings .row > select {
+	flex: 1 1 140px;
+	max-width: 280px;
+}
+.bank-settings #bank-new {
+	margin-left: auto;
+}
+#bank-activate:disabled,
+#bank-active {
+	display: none;
+}
+.bank-settings > #samples-module-note {
+	grid-column: 1;
+	color: var(--muted);
+	font-size: var(--font-caption);
+}
+.bank-settings > #samples-modules {
+	grid-column: 2;
+}
+/* lo stato lo dice già l'etichetta accanto a "Save to USB drive": resta solo
+   l'errore, che ha il suo "Try again" */
+#samples-sync:not(:has(+ #samples-local-retry:not([hidden]))) {
+	display: none;
+}
+#samples .pad-layout {
+	gap: 16px;
+	margin-top: 16px;
+}
+#samples .pad-layout > .card {
+	padding: 16px;
+}
+#bank-size {
+	margin-left: auto;
+}
+#samples .pad-layout > .card > .row {
+	margin-block: 0 14px !important;
+}
+#samples .pad-layout > .card > .row + .dim {
+	margin-bottom: 12px;
+}
+#samples:has(#samples-edit[aria-pressed="true"]) .row + .dim {
+	display: none;
+}
+
+.pad-grid {
+	gap: 10px;
+	margin-top: 0;
+}
+.pad,
+.pad:not(.empty) {
+	--tint: 12%;
+	grid-template: "index time" auto "wave wave" 1fr "name name" auto / 1fr auto;
+	gap: 8px;
+	min-height: clamp(124px, 18vh, 190px);
+	padding: 12px;
+	border: 0;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--pad-colour) var(--tint), #1f1f1f);
+	transition:
+		background-color 120ms ease,
+		box-shadow 120ms ease;
+}
+.pad::after {
+	content: none;
+}
+.pad:hover {
+	--tint: 20%;
+}
+.pad[aria-checked="true"] {
+	--tint: 24%;
+	outline: 2px solid var(--pad-colour);
+	outline-offset: -2px;
+	background: color-mix(in srgb, var(--pad-colour) var(--tint), #1f1f1f);
+}
+.pad[data-playing="true"] {
+	--tint: 52%;
+	border: 0;
+	background: color-mix(in srgb, var(--pad-colour) var(--tint), #1f1f1f);
+	box-shadow: 0 0 28px color-mix(in srgb, var(--pad-colour) 45%, transparent);
+}
+.pad:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+.pad .index {
+	grid-area: index;
+	display: block;
+	width: auto;
+	height: auto;
+	background: none;
+	color: var(--text);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	line-height: 1.4;
+}
+.pad .dim.num {
+	grid-area: time;
+	color: #ffffffb3;
+	font-size: 0.75rem;
+}
+.pad .label {
+	grid-area: name;
+	overflow: hidden;
+	font-weight: 700;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pad:has(.badge) .label {
+	margin-right: 22px;
+}
+.pad .badge {
+	grid-area: name;
+	justify-self: end;
+	width: 16px;
+	height: 16px;
+	overflow: hidden;
+	align-self: center;
+	background: var(--text);
+	color: transparent;
+	mask: center / contain no-repeat;
+}
+.pad[data-mode="1"] .badge {
+	mask-image: url("mode-hold.svg");
+}
+.pad[data-mode="2"] .badge {
+	mask-image: url("mode-loop.svg");
+}
+.pad[data-mode="3"] .badge {
+	mask-image: url("mode-latch.svg");
+}
+.pad.empty {
+	grid-template: "index" auto "add" 1fr "name" auto / 1fr;
+	border: 1px dashed #ffffff2e;
+	background: none;
+	color: var(--muted);
+}
+.pad.empty:hover {
+	border-color: #ffffff66;
+	background: #ffffff0a;
+	color: var(--text);
+}
+.pad.empty .index {
+	color: inherit;
+}
+.pad.empty .label {
+	display: none;
+}
+.pad.empty .dim {
+	grid-area: name;
+	color: inherit;
+	font-size: var(--font-caption);
+	text-align: center;
+}
+.pad.empty::after {
+	content: "";
+	position: static;
+	grid-area: add;
+	place-self: end center;
+	width: 24px;
+	height: 24px;
+	border: 0;
+	border-radius: 0;
+	background: currentColor;
+	mask: url("plus.svg") center / contain no-repeat;
+}
+
+/* l'onda del suono, con la testina mentre suona */
+.pad-wave {
+	position: relative;
+	grid-area: wave;
+	display: block;
+	min-height: 32px;
+	overflow: hidden;
+}
+.pad-wave svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.pad-wave path {
+	fill: none;
+	stroke: var(--pad-colour);
+	stroke-width: 0.55;
+}
+.pad[data-playing="true"] path {
+	stroke: var(--text);
+}
+[data-playing="true"] > .pad-wave::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-left: 2px solid var(--text);
+	animation: pad-play var(--seconds) linear infinite;
+}
+@keyframes pad-play {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+/* il pad scelto */
+#inspector {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+}
+#inspector > * {
+	margin-top: 0 !important;
+}
+#inspector h2 {
+	position: static;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0;
+	background: none;
+}
+#inspector h2::before {
+	content: "";
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--pad-colour);
+}
+#inspector > .pad-wave {
+	grid-area: auto;
+	height: 72px;
+	border-radius: 6px;
+	background: #00000059;
+}
+#inspector > .row {
+	flex-wrap: nowrap;
+	justify-content: space-between;
+	flex-direction: row-reverse;
+}
+#inspector > .row .path {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+#inspector .form-field > label {
+	color: var(--muted);
+	font-size: var(--font-caption);
+}
+#inspector .form-field > .dim {
+	display: none;
+}
+#inspector .modes + .dim {
+	display: block;
+	font-size: 0.75rem;
+}
+#inspector .excerpt-controls {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: end;
+	gap: 12px;
+}
+#inspector .excerpt-controls > .form-field {
+	margin-top: 0 !important;
+}
+#inspector .excerpt-controls > .form-field > label {
+	display: none;
+}
+#inspector .excerpt-controls .row {
+	margin-top: 0 !important;
+	flex-wrap: nowrap;
+	gap: 8px;
+}
+#inspector .excerpt-controls .row > label {
+	flex: 1;
+	min-width: 0;
+	color: var(--muted);
+	font-size: var(--font-caption);
+}
+#inspector .excerpt-controls input {
+	display: block;
+	width: 100% !important;
+	margin-top: 6px;
+}
+#inspector .modes {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+#inspector .modes button {
+	min-height: 34px;
+	border-radius: var(--r-pill);
+	font-size: 0.8125rem;
+}
+#inspector .swatches {
+	display: grid;
+	grid-template-columns: repeat(9, minmax(0, 26px));
+	justify-content: space-between;
+	gap: 6px;
+}
+#inspector .swatch,
+#inspector #sample-color {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 1;
+	border: 0;
+	border-radius: 50%;
+	overflow: hidden;
+}
+#inspector #sample-color {
+	background: conic-gradient(red, #ff0, lime, cyan, blue, magenta, red);
+}
+#inspector #sample-color::-webkit-color-swatch {
+	opacity: 0;
+}
+#inspector .swatch[aria-pressed="true"] {
+	outline: 2px solid var(--text);
+	outline-offset: 2px;
+}
+#inspector[data-empty="true"] > .form-field,
+#inspector[data-empty="true"] > .excerpt-controls,
+#inspector[data-empty="true"] > #sample-clear {
+	display: none;
+}
+#inspector > #sample-clear {
+	justify-self: start;
+	margin-left: -14px;
+	color: var(--muted);
+}
+#inspector > #sample-clear:hover {
+	color: var(--danger);
+}
+
+.bank-playback {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 32px;
+	margin-top: 16px;
+	padding-top: 16px;
+}
+.bank-playback > .row {
+	margin-top: 0 !important;
+}
+.bank-playback #bank-volume {
+	width: 140px;
+}
+@media (min-width: 860px) {
+	#samples .pad-layout {
+		grid-template-columns: minmax(0, 1fr) var(--inspector-width);
+	}
+}
+@media (min-width: 1200px) {
+	#inspector .modes {
+		grid-template-columns: repeat(4, 1fr);
+	}
+	#inspector .modes button {
+		padding-inline: 4px;
+	}
 }
