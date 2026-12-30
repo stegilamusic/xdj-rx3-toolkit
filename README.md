@@ -55,6 +55,8 @@ Every track shows which stems it has. Choose your USB drive and the page tells h
 
 <p align="center"><img src="docs/modules.webp" width="100%" alt="The Mod page, with the modules to choose from"></p>
 
+<p align="center"><img src="docs/samples.webp" width="100%" alt="The Samples page: eight coloured pads, each with the waveform of its sound, and the settings of the first one"></p>
+
 The mod lives on the USB drive. The console starts with it only while that drive is in, and nothing is written to the console: start without the drive and it is as
 it was.
 

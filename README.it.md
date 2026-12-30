@@ -55,6 +55,8 @@ Ogni brano mostra quali stems ha. Da lì, con un clic, il file preparato va sull
 
 <p align="center"><img src="docs/modules.webp" width="100%" alt="La pagina Mod, con i moduli da scegliere"></p>
 
+<p align="center"><img src="docs/samples.webp" width="100%" alt="La pagina Samples: otto pad colorati, ognuno con l'onda del suo suono, e le impostazioni del primo"></p>
+
 La mod sta sulla chiavetta USB. La console parte con la mod solo se c'è quella chiavetta, e sulla console non si scrive niente: accendila senza e torna come prima.
 
 > [!CAUTION]

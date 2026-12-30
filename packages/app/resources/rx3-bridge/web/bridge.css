@@ -794,6 +794,11 @@ input[type="checkbox"]:disabled {
 .screen-state[data-tone="error"] {
 	background-color: var(--danger-soft);
 }
+/* sul pulsante bianco lo schermo in miniatura sparirebbe */
+.segmented .btn[aria-pressed="true"] .logo-zone {
+	border-color: #00000040;
+	background-color: #00000014;
+}
 /* un errore si vede anche se la pagina è stata scorsa */
 .screen-state[data-tone="error"] {
 	position: sticky;
@@ -1129,6 +1134,17 @@ dialog,
 	min-height: 34px;
 	border-radius: var(--r-pill);
 	font-size: 0.8125rem;
+}
+#inspector .row:has(> #sample-gain) {
+	gap: 4px;
+}
+#inspector #sample-gain {
+	flex: 1 0 100%;
+	max-width: none !important;
+}
+#inspector #sample-gain-reset {
+	margin: 0 -14px 0 auto;
+	color: var(--muted);
 }
 #inspector .swatches {
 	display: grid;
