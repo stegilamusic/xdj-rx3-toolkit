@@ -23,6 +23,9 @@ STREAM_FRAMES = 44100 * 2
 CHUNK_FRAMES = 44100 * 10
 # AudioBuffers contain float32 stereo for the source and each stored role.
 MAX_BUFFER_BYTES = 1024 * 1024 * 1024
+WRITE_BYTES = 64 * 1024
+# The pages that may play the preview: this app, and RX3 Toolkit, which embeds it.
+PAGE_ORIGINS = ("null", "file://", "rx3-app://ui")
 
 
 class Preview:
@@ -123,7 +126,7 @@ class Preview:
                 expected = f"127.0.0.1:{self.server.server_port}"
                 origin = self.headers.get("Origin", "null")
                 parsed = urlsplit(origin)
-                allowed = origin in ("null", "file://") or (parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))
+                allowed = origin in PAGE_ORIGINS or (parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))
                 parts = self.path.split("/")
                 if self.headers.get("Host") != expected or not allowed or len(parts) != 3 or parts[1] != owner.token or not parts[2].isdigit():
                     self.send_error(404); return
@@ -138,7 +141,11 @@ class Preview:
                     self.send_header("Access-Control-Allow-Origin", origin)
                     self.send_header("Cache-Control", "no-store")
                     self.send_header("X-Content-Type-Options", "nosniff")
-                    self.end_headers(); self.wfile.write(payload)
+                    self.end_headers()
+                    # In pieces: some antivirus programs stall one large local write,
+                    # and the page then loses the audio after some twenty seconds.
+                    for start in range(0, len(payload), WRITE_BYTES):
+                        self.wfile.write(payload[start:start + WRITE_BYTES])
                 except (BrokenPipeError, ConnectionResetError): pass
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.daemon_threads = True

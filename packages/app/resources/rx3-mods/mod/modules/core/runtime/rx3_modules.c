@@ -69,7 +69,9 @@ struct owned {
     const void *item;
     unsigned char module, kind;
 };
-#define RX3_OWNED_LIMIT 96u
+/* Every module at once takes 104; a full record refuses the next one, and the
+   player then starts without any. */
+#define RX3_OWNED_LIMIT 160u
 static struct owned owned[RX3_OWNED_LIMIT];
 static unsigned int owned_count;
 static int starting = -1;
@@ -80,7 +82,11 @@ static void (*utility_drop)(const struct rx3_utility_choice *);
    full: then nothing is registered, and the module's start fails. */
 static const void *owner(void)
 {
-    if (starting < 0 || owned_count >= RX3_OWNED_LIMIT) return 0;
+    if (starting < 0) return 0;
+    if (owned_count >= RX3_OWNED_LIMIT) {
+        log_line("registration refused: the record is full");
+        return 0;
+    }
     return &rx3_modules_begin[starting];
 }
 static int own(unsigned int kind, const void *item)
