@@ -253,7 +253,8 @@ sys.path[:0] = [str(resources / "rx3-bridge"), str(resources / "rx3-mods")]
 import local_stems
 from app.stems import processes, provisioning
 
-certifi = temporary / "runtime/Lib/site-packages/certifi/cacert.pem"
+packages = "Lib/site-packages" if sys.platform == "win32" else "lib/python3.12/site-packages"
+certifi = temporary / "runtime" / packages / "certifi/cacert.pem"
 certifi.parent.mkdir(parents=True)
 certifi.write_text("quelli del motore")
 bundle = pathlib.Path(provisioning.detect().subprocess_environment()["REQUESTS_CA_BUNDLE"])
