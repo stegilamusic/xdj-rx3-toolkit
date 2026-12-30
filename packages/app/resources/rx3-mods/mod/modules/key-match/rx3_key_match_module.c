@@ -1,0 +1,94 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+#include "../core/api/rx3_module_api.h"
+#include "../core/api/rx3_harmony.h"
+#define ICON_ID 0x00194578u
+#define SET_ICON 0x00295904u
+#define SHOW_ICON 0x00193c14u
+#define KEY_GREEN 52u
+#define KEY_YELLOW 120u
+#define KEY_ORANGE 121u
+#define KEY_RED 122u
+#define COLOUR_COUNT 3u
+static unsigned int rules=0, coloured_images[COLOUR_COUNT][5];
+static const uint16_t colours[COLOUR_COUNT]={0xffe0u,0xfc00u,0xf800u};
+/* Native Browse icon composition is serialized on the UI thread. */
+static unsigned int composing,pending_colour;
+static unsigned int callbacks,enabled;
+typedef int (*icon_fn)(unsigned int,int,int);
+static icon_fn original_icon;
+static void (*original_set)(unsigned int,unsigned int);
+static int (*original_show)(void *,int,int);
+static void set_icon(unsigned int side,unsigned int row)
+{
+    __atomic_add_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
+    unsigned saved=composing,pending=pending_colour;composing=1;pending_colour=0;
+    original_set(side,row);
+    composing=saved;pending_colour=pending;
+    __atomic_sub_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
+}
+static int show_icon(void *window,int object,int image)
+{
+    __atomic_add_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
+    if(composing && pending_colour && image>=0xa0f && image<=0xa13 &&
+       __atomic_load_n(&enabled,__ATOMIC_SEQ_CST)) image=(int)coloured_images[pending_colour-1][image-0xa0f];
+    int result=original_show(window,object,image);
+    __atomic_sub_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
+    return result;
+}
+static int icon(unsigned int category,int selected,int side)
+{
+    __atomic_add_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
+    int result;
+    if(category>=KEY_YELLOW && category<=KEY_RED) {
+        result=original_icon(KEY_GREEN,selected,side);
+        if(composing && result==227)pending_colour=category-KEY_YELLOW+1;
+    } else result=original_icon(category,selected,side);
+    __atomic_sub_fetch(&callbacks,1u,__ATOMIC_SEQ_CST);
+    return result;
+}
+static unsigned category(unsigned reference,unsigned native_keys,unsigned key,unsigned native)
+{
+    if(native==KEY_GREEN || reference<1 || reference>24 || key<1 || key>24)return native;
+    /* The stock Traffic Light's own matches show as its green KEY badge. */
+    if(native_keys&(1u<<(key-1)))return KEY_GREEN;
+    switch(rx3_camelot_extended(reference-1,key-1,rules)) {
+    case RX3_MATCH_BOOST_TWO:return KEY_YELLOW;
+    case RX3_MATCH_BOOST_SEVEN:return KEY_ORANGE;
+    case RX3_MATCH_FOUR:return KEY_RED;
+    default:return native;
+    }
+}
+static const struct rx3_browse_marker markers={category};
+static int start(void)
+{
+    rules=rx3_match_rules(rx3_framework->settings->value("key-match.rules"));
+    /* Guards generated from rbp SHA256 60bcbd88...f3b09 (1.19). */
+    static const uint8_t icon_guard[8]={0x77,0x0,0x50,0xe3,0x4,0x40,0x2d,0xe5};
+    for(unsigned colour=0;colour<COLOUR_COUNT;colour++) {
+        for(unsigned i=0;i<5;i++) {
+            coloured_images[colour][i]=rx3_recolour(0xa0fu+i,0x07e0u,colours[colour]);
+            if(!coloured_images[colour][i])return 0;
+        }
+    }
+    static const uint8_t set_guard[8]={0xf0,0x4f,0x2d,0xe9,0x01,0x50,0xa0,0xe1};
+    static const uint8_t show_guard[8]={0x01,0x00,0x72,0xe3,0x70,0x40,0x2d,0xe9};
+    original_set=(void *)rx3_hook(SET_ICON,set_guard,(void *)set_icon, (void **)&original_set);
+    original_show=(void *)rx3_hook(SHOW_ICON,show_guard,(void *)show_icon, (void **)&original_show);
+    original_icon=(icon_fn)rx3_hook(ICON_ID,icon_guard,(void *)icon, (void **)&original_icon);
+    if(!original_icon || !original_set || !original_show || !rx3_add_marker(&markers))return 0;
+    __atomic_store_n(&enabled,1u,__ATOMIC_SEQ_CST);
+    return 1;
+}
+/* The core has detached the hooks and released the marker and images; the
+   trampolines go once the callbacks still in flight are done. */
+static void stop(void)
+{
+    __atomic_store_n(&enabled,0u,__ATOMIC_SEQ_CST);
+    rx3_wait_idle(&callbacks);
+}
+/* The ENERGY BOOST rules the DJ changes in Utility apply from the next tick. */
+static void tick(void)
+{
+    rules=rx3_match_rules(rx3_framework->settings->value("key-match.rules"));
+}
+RX3_MODULE(rx3_key_match_module, .name="key-match", .start=start, .stop=stop, .tick=tick);

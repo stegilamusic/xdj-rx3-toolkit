@@ -1,0 +1,157 @@
+.table {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+}
+/* righe: niente bordi né zebra, hover chiaro con angoli arrotondati */
+.table tr,
+.table tr:nth-child(even) {
+	background: var(--table-bg);
+	transition: background-color 100ms ease;
+}
+.table tbody tr:not(.table__row-no-highlight):hover > td {
+	background: var(--row-hover, var(--table-highlight));
+}
+.table tbody td {
+	font-size: 0.875rem;
+}
+.table tbody td:first-child {
+	border-radius: 4px 0 0 4px;
+}
+.table tbody td:last-child {
+	border-radius: 0 4px 4px 0;
+}
+.table td,
+.table th {
+	vertical-align: middle;
+}
+.table th {
+	font-size: 0.875rem;
+	font-weight: 400;
+	text-align: left;
+	color: var(--muted-foreground, #b3b3b3);
+	border-bottom: 1px solid var(--border-subtle);
+}
+.table th .sortable {
+	user-select: none;
+}
+.table th .sort-asc::after,
+.table th .sort-desc::after {
+	padding-left: 3px;
+	line-height: 0.7em;
+	font-size: 0.7em;
+}
+.table th .sort-asc::after {
+	content: "\25b2";
+}
+.table th .sort-desc::after {
+	content: "\25bc";
+}
+.table td {
+	padding: 6px 10px;
+}
+.table td:first-child {
+	padding: 6px 10px 6px 16px;
+}
+.table td:last-child {
+	padding: 6px 16px 6px 10px;
+}
+.table td img {
+	vertical-align: middle;
+}
+
+/* === Tracks Table === */
+.table--tracks {
+	border-collapse: collapse;
+}
+
+.table--tracks tr:first-child td:first-child {
+	border-top-left-radius: 3px;
+}
+.table--tracks tr:first-child td:last-child {
+	border-top-right-radius: 3px;
+}
+.table--tracks tr:last-child td:first-child {
+	border-bottom-left-radius: 3px;
+}
+.table--tracks tr:last-child td:last-child {
+	border-bottom-right-radius: 3px;
+}
+
+/* === Tracklist Table === */
+.table--tracklist thead th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--main-background);
+}
+.table--tracklist tbody tr:first-child td {
+	padding-top: 8px;
+}
+.table--tracklist th {
+	padding: 10px 10px;
+	height: 40px;
+}
+.table--tracklist th:first-child {
+	padding: 10px 10px 10px 16px;
+}
+.table--tracklist th:last-child {
+	padding: 10px 16px 10px 10px;
+}
+.table--tracklist td {
+	height: 56px;
+}
+
+/* === Charts Table === */
+.table--charts td {
+	height: 35px;
+}
+
+.table .table__icon {
+	box-sizing: content-box;
+	width: 32px;
+}
+.table .table__icon--big {
+	width: 48px;
+	text-align: center;
+}
+.table .table__cell--x-small {
+	width: 0.32%;
+}
+.table .table__cell--small {
+	width: 3.2%;
+}
+.table .table__cell--medium {
+	width: 28.7%;
+}
+.table .table__cell--large {
+	width: 50%;
+}
+.table .table__cell--left {
+	text-align: left;
+}
+.table .table__cell--center {
+	text-align: center;
+}
+.table .table__cell--right {
+	text-align: right;
+}
+.table .table__cell-content.table__cell-content--vertical-center {
+	display: flex;
+	align-items: center;
+}
+.track_row > td > img {
+	width: 40px;
+	height: 40px;
+	border-radius: 4px;
+}
+.track_row > td > a > img {
+	width: 40px;
+	height: 40px;
+	border-radius: 4px;
+}
+
+.table--tracklist .cursor-pointer:hover,
+.table--charts .cursor-pointer:hover {
+	text-decoration: underline;
+}

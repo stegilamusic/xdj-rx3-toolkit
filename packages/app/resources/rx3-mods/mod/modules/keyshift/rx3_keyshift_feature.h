@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+#ifndef RX3_KEYSHIFT_FEATURE_H
+#define RX3_KEYSHIFT_FEATURE_H
+/* KEY SYNC is Key Sync's, and needs Key Match to tell the keys apart. */
+static int keyshift_sync_on(void)
+{
+    return rx3_framework->module_active("key-sync") && rx3_framework->module_active("key-match");
+}
+/* KEY SYNC and KEY MATCH options. Read again on the watcher thread, so a
+   choice the DJ makes in Utility applies within one tick. */
+static void keyshift_read_settings(void)
+{
+    const struct rx3_settings_service *settings=rx3_framework->settings;
+    keyshift_sync_range=keyshift_parse_sync_range(settings->value("key-sync.range"));
+    keyshift_sync_harmonic=keyshift_parse_sync_mode(settings->value("key-sync.mode"));
+    keyshift_match_rules=rx3_match_rules(settings->value("key-match.rules"));
+}
+static int keyshift_feature_install(void)
+{
+    keyshift_sync_enabled=keyshift_sync_on();
+    keyshift_read_settings();
+    rx3_keyshift_install();
+    if(rx3_keyshift_ready()){keyshift_metadata_install();keyshift_effective_install();}
+    if(!rx3_keyshift_ready() || !rx3_register_row(&keyshift_row))return 0;
+    /* The pads are a second way in: without them the screen still works. */
+    if(!rx3_on_pad(20u,keyshift_pad) || !rx3_on_mode_key(keyshift_mode_key))
+        log_line("key shift pads unavailable: guard rejected");
+    else if(!rx3_lights(RX3_LIGHTS_BEAT_JUMP,keyshift_light))
+        log_line("key shift pad lights unavailable: guard rejected");
+    return 1;
+}
+static void keyshift_feature_tick(void)
+{
+    keyshift_read_settings();
+    keyshift_effective_poll();
+}
+static void keyshift_feature_remove(void)
+{
+    keyshift_effective_remove();
+    keyshift_metadata_remove();
+    if(rx3_framework->browse && rx3_framework->browse->deck_key) {
+        rx3_framework->browse->deck_key(0,-1,0);rx3_framework->browse->deck_key(1,-1,0);
+    }
+    rx3_keyshift_remove();
+}
+static void keyshift_feature_track_will_load(unsigned int deck, void *reader,
+                                           const void *track_info)
+{
+    (void)reader; (void)track_info;
+    /* Native metadata can precede PcmReader::load. The native cache
+       writers own invalidation when the observer is active. */
+    if(keyshift_metadata_active)return;
+    if(deck<2)__atomic_store_n(&keyshift_track_key[deck],-1,__ATOMIC_SEQ_CST);
+    if(rx3_framework->browse && rx3_framework->browse->deck_key)rx3_framework->browse->deck_key(deck,-1,0);
+    __atomic_store_n(&keyshift_refresh_pending,1u,__ATOMIC_SEQ_CST);
+}
+static void keyshift_feature_track_did_load(unsigned int deck, void *reader,
+                                           const void *track_info)
+{
+    (void)reader; (void)track_info;
+    rx3_keyshift_reload(deck);
+    if(deck<2 && rx3_framework->browse && rx3_framework->browse->deck_key)
+        rx3_framework->browse->deck_key(deck,keyshift_heard_base(deck),0);
+    __atomic_store_n(&keyshift_refresh_pending,1u,__ATOMIC_SEQ_CST);
+}
+#endif

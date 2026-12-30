@@ -1,0 +1,25 @@
+<!doctype html>
+<html class="h-screen" data-theme="dark" dir="ltr" lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>RX3 Toolkit</title>
+		<meta
+			content="width=device-width, initial-scale=1, viewport-fit=cover"
+			name="viewport"
+		/>
+		<style>
+			/* prima che arrivino gli stili: niente lampo bianco all'apertura */
+			body {
+				background: #181818;
+				color: hsl(0, 0%, 93%);
+			}
+		</style>
+	</head>
+
+	<body
+		class="bg-background-main text-foreground h-full w-full overflow-hidden bg-[hsl(0deg,0%,9%)] font-sans"
+	>
+		<div id="app"></div>
+		<script type="module" src="/src/client/main.ts"></script>
+	</body>
+</html>

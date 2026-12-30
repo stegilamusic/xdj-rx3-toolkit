@@ -1,0 +1,17 @@
+{
+	"extends": "@total-typescript/tsconfig/tsc/no-dom/library-monorepo",
+	"compilerOptions": {
+		"rootDir": "./src",
+		"outDir": "./dist",
+		"strict": false,
+		// "strictNullChecks": true,
+		"declaration": true,
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"types": ["vitest/globals"],
+		"paths": {
+			"@/*": ["./src/*"]
+		}
+	},
+	"include": ["./src/**/*.ts"]
+}

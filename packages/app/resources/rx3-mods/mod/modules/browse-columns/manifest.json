@@ -1,0 +1,71 @@
+{
+  "id": "browse-columns",
+  "name": {
+    "en": "Third BROWSE column",
+    "fr": "3ème colonne BROWSE"
+  },
+  "description": {
+    "en": "Sets BROWSE out in columns: track, artist, the field you choose, and the key. Tap a heading to sort, and see which tracks have stems.",
+    "fr": "Présente BROWSE en colonnes : morceau, artiste, le champ de votre choix et la tonalité. Touchez un en-tête pour trier, et repérez les morceaux qui ont des stems."
+  },
+  "firmwares": [
+    "1.19",
+    "1.20"
+  ],
+  "default": false,
+  "order": 37,
+  "category": "screen",
+  "requires": [
+    "core"
+  ],
+  "conflicts": [],
+  "settings": [
+    {
+      "key": "column",
+      "label": "THIRD COLUMN",
+      "live": false,
+      "choices": [
+        [
+          "13",
+          "BPM"
+        ],
+        [
+          "15",
+          "KEY"
+        ],
+        [
+          "7",
+          "ARTIST"
+        ],
+        [
+          "11",
+          "TIME"
+        ],
+        [
+          "10",
+          "RATING"
+        ]
+      ]
+    }
+  ],
+  "messages": {
+    "en": {
+      "browseColumn.field": "Third column",
+      "browseColumn.bpm": "BPM",
+      "browseColumn.key": "Key",
+      "browseColumn.artist": "Artist",
+      "browseColumn.time": "Duration",
+      "browseColumn.rating": "Rating",
+      "browseColumn.help": "The second column follows your rekordbox My Settings. The key always has the last one."
+    },
+    "fr": {
+      "browseColumn.field": "Troisième colonne",
+      "browseColumn.bpm": "BPM",
+      "browseColumn.key": "Tonalité",
+      "browseColumn.artist": "Artiste",
+      "browseColumn.time": "Durée",
+      "browseColumn.rating": "Note",
+      "browseColumn.help": "La deuxième colonne suit vos paramètres My Settings de rekordbox. La tonalité a toujours la dernière."
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "core",
+  "name": {
+    "en": "Shared components",
+    "fr": "Composants communs"
+  },
+  "description": {
+    "en": "Provides shared audio, display and control services. Included automatically when another module needs it.",
+    "fr": "Fournit les services communs d’audio, d’affichage et de commandes. Inclus automatiquement lorsqu’un autre module en dépend."
+  },
+  "firmwares": [
+    "1.19",
+    "1.20"
+  ],
+  "default": false,
+  "selectable": false,
+  "order": 5,
+  "requires": [],
+  "conflicts": [],
+  "arm_hook": {
+    "source": "rx3_core_hook.c",
+    "target": "librx3_core.so"
+  },
+  "advanced": true
+}

@@ -1,0 +1,8 @@
+{
+	"name": "RX3 Toolkit",
+	"id": "xdj-rx3-toolkit",
+	"appId": "io.github.stegilamusic.rx3toolkit",
+	"description": "Music library, stems and mod manager for the XDJ-RX3",
+	"publisher": "stegilamusic",
+	"repository": "https://github.com/stegilamusic/xdj-rx3-toolkit"
+}

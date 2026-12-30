@@ -1,0 +1,9 @@
+# Pacchetti Python del toolkit RX3, installati dalla pagina Mod in un ambiente
+# separato: le versioni di ../rx3-mods/requirements.txt, senza ruff.
+# Su Mac Intel cryptography si ferma alla 48.0.1, l'ultima gia' compilata.
+cryptography==50.0.0; sys_platform != "darwin" or platform_machine != "x86_64"
+cryptography==48.0.1; sys_platform == "darwin" and platform_machine == "x86_64"
+pycdlib==1.14.0
+pillow==12.3.0
+inflate64==1.0.4
+certifi==2026.7.22

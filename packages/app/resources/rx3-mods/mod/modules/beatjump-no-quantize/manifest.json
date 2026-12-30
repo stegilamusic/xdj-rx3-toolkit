@@ -1,0 +1,22 @@
+{
+  "id": "beatjump-no-quantize",
+  "name": {
+    "en": "Immediate Beat Jump",
+    "fr": "Beat Jump immédiat"
+  },
+  "description": {
+    "en": "Trigger consecutive Beat Jumps without the half-bar wait.",
+    "fr": "Enchaînez les Beat Jumps sans attendre une demi-mesure."
+  },
+  "firmwares": [
+    "1.19",
+    "1.20"
+  ],
+  "default": true,
+  "order": 20,
+  "category": "beatjump",
+  "requires": [
+    "decoder-sleep"
+  ],
+  "conflicts": []
+}

@@ -1,0 +1,24 @@
+{
+	"name": "rx3-library",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Music library: scanning, tags, playlists and stems",
+	"type": "module",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"scripts": {
+		"build": "tsup src/index.ts --format esm && tsc --emitDeclarationOnly",
+		"test": "vitest run",
+		"lint": "eslint .",
+		"type-check": "tsc --noEmit"
+	},
+	"license": "GPL-3.0-only",
+	"dependencies": {
+		"got": "^14.4.7",
+		"music-metadata": "^11.16.1",
+		"sql.js": "^1.10.0"
+	},
+	"devDependencies": {
+		"vite-tsconfig-paths": "^5.1.4"
+	}
+}

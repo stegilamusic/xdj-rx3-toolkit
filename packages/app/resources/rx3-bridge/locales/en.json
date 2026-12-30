@@ -1,0 +1,11 @@
+{
+	"drive.empty": "No USB drive",
+	"stems.needOutput": "Choose a USB drive at the top right.",
+	"error.window": "Can't open the selection dialog. Restart RX3 Toolkit, then try again.",
+	"error.keyPackage": "Verification failed for {name}. Update RX3 Toolkit or choose an encryption key file yourself.",
+	"error.keyPackage.details": "Verification failed for {name}. Update RX3 Toolkit or choose an encryption key file yourself.",
+	"error.keyPackage.summary": "The downloaded files did not pass verification. Update RX3 Toolkit before trying again.",
+	"ui.destinationMismatch": "Destination: {destination}. The USB drive selected at the top right is {drive}.",
+	"tutorial.startUsb": "Export your rekordbox playlists to your USB drive. Wait for the export to finish, close rekordbox, then select the drive at the top right.",
+	"bridge.stopAndQuit": "Stop and quit"
+}

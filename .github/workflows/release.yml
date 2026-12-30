@@ -1,0 +1,201 @@
+name: Release
+
+# Compila gli installer di RX3 Toolkit per Windows, macOS e Linux e li
+# pubblica nella release di GitHub del tag (es. v1.0.0). Le note della
+# release sono in docs/releases/<tag>.md.
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# Si può anche lanciare a mano (Actions → Release → Run workflow): compila gli
+# installer e li mette in una bozza di release, da provare prima di pubblicare.
+# Pubblicando la bozza nasce il tag, e in quel caso qui non si rifà niente.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HUSKY: 0
+
+jobs:
+  check:
+    name: Check release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+    steps:
+      - id: release
+        run: |
+          published=false
+          if [ "$GITHUB_REF_TYPE" = tag ] &&
+            [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            published=true
+          fi
+          echo "published=$published" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  build:
+    name: ${{ matrix.name }}
+    needs: check
+    if: needs.check.outputs.published == 'false'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            platform: win32
+            arch: x64
+          - name: macOS Apple Silicon
+            os: macos-latest
+            platform: darwin
+            arch: arm64
+          - name: macOS Intel
+            os: macos-latest
+            platform: darwin
+            arch: x64
+          - name: Linux x64
+            os: ubuntu-latest
+            platform: linux
+            arch: x64
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install Linux packaging tools
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot dpkg
+
+      - run: pnpm install --frozen-lockfile
+
+      # ffmpeg-static scarica il binario per il sistema su cui si installa:
+      # per la versione Intel del Mac serve quello x64 anche su un runner arm64
+      - name: Download ffmpeg for the target architecture
+        if: matrix.platform == 'darwin' && matrix.arch == 'x64'
+        run: node node_modules/ffmpeg-static/install.js
+        env:
+          npm_config_arch: x64
+
+      - run: pnpm build
+
+      - name: Make installers
+        run: pnpm --filter ./packages/app exec electron-forge make --arch=${{ matrix.arch }} --platform=${{ matrix.platform }}
+
+      # Windows: installer classico (NSIS) dall'app appena impacchettata
+      - name: Make Windows installer
+        if: matrix.platform == 'win32'
+        run: pnpm --filter ./packages/app run installer
+
+      - name: Collect installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./packages/app/package.json').version")
+          mkdir -p dist-release
+          M=release/make
+          case "${{ matrix.platform }}" in
+            win32)
+              cp "$M"/nsis/*Setup.exe "dist-release/RX3-Toolkit-$VERSION-Windows-x64-Setup.exe"
+              cp "$M"/zip/win32/x64/*.zip "dist-release/RX3-Toolkit-$VERSION-Windows-x64-Portable.zip"
+              ;;
+            darwin)
+              if [ "${{ matrix.arch }}" = "arm64" ]; then LABEL=Apple-Silicon; else LABEL=Intel; fi
+              # immagine disco: l'app e un collegamento ad Applicazioni, da trascinare
+              STAGE=$(mktemp -d)
+              cp -R "release/RX3 Toolkit-darwin-${{ matrix.arch }}/RX3 Toolkit.app" "$STAGE/"
+              ln -s /Applications "$STAGE/Applications"
+              hdiutil create -volname "RX3 Toolkit" -srcfolder "$STAGE" -ov -format UDZO \
+                "dist-release/RX3-Toolkit-$VERSION-macOS-$LABEL.dmg"
+              cp "$M"/zip/darwin/${{ matrix.arch }}/*.zip "dist-release/RX3-Toolkit-$VERSION-macOS-$LABEL.zip"
+              ;;
+            linux)
+              cp "$M"/deb/x64/*.deb "dist-release/xdj-rx3-toolkit_${VERSION}_amd64.deb"
+              cp "$M"/zip/linux/x64/*.zip "dist-release/RX3-Toolkit-$VERSION-Linux-x64.zip"
+              ;;
+          esac
+          ls -la dist-release
+
+      - uses: actions/cache/save@v4
+        with:
+          path: dist-release
+          key: installers-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.run_id }}
+          enableCrossOsArchive: true
+
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: dist-release
+          key: installers-win32-x64-${{ github.run_id }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: dist-release
+          key: installers-darwin-arm64-${{ github.run_id }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: dist-release
+          key: installers-darwin-x64-${{ github.run_id }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: dist-release
+          key: installers-linux-x64-${{ github.run_id }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+
+      - name: Checksums
+        run: |
+          cd dist-release
+          ls -la
+          test "$(ls | wc -l)" -eq 8
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # lancio a mano: solo una bozza, che sostituisce quella precedente
+      - name: Draft release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          TAG="v$(node -p "require('./packages/app/package.json').version")"
+          DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$DRAFT" = false ]; then echo "$TAG è già pubblicata"; exit 1; fi
+          if [ "$DRAFT" = true ]; then gh release delete "$TAG" --yes; fi
+          gh release create "$TAG" dist-release/* --draft --target "$GITHUB_SHA" \
+            --title "RX3 Toolkit $TAG" --notes-file "docs/releases/$TAG.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: RX3 Toolkit ${{ github.ref_name }}
+          body_path: docs/releases/${{ github.ref_name }}.md
+          make_latest: true
+          files: dist-release/*

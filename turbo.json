@@ -1,0 +1,24 @@
+{
+	"$schema": "https://turborepo.org/schema.json",
+	"globalDependencies": ["product.json"],
+	"tasks": {
+		"lint": {
+			"outputs": []
+		},
+		"build": {
+			"dependsOn": ["^build"],
+			"outputs": ["dist/**"]
+		},
+		"type-check": {
+			"dependsOn": ["^build"],
+			"outputs": []
+		},
+		"test": {
+			"dependsOn": ["^build"]
+		},
+		"make": {
+			"dependsOn": ["build", "^build"],
+			"cache": false
+		}
+	}
+}

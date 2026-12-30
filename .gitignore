@@ -1,0 +1,41 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependency directories
+node_modules/
+
+# Output of 'npm pack'
+*.tgz
+
+# dotenv environment variables file
+.env
+
+# IDE
+.vscode
+.idea
+
+# development
+*.map
+
+# distribution
+dist/
+release/
+out/
+
+.DS_Store
+.turbo
+tsconfig.tsbuildinfo
+vite.config.*.timestamp-*
+
+# mai nel repository: chiavi, firmware, pacchetti per la console, musica
+*.key
+*.upd
+autoexec.bin
+*.rx3stem
+*.wav
+*.flac
+*.mp3
+*.aif
+*.aiff

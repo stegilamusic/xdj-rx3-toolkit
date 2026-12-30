@@ -1,0 +1,22 @@
+{
+  "id": "logo",
+  "name": {
+    "en": "Logo",
+    "fr": "Logo"
+  },
+  "description": {
+    "en": "Display your logo in the centre of the main screen.\nPrepare your logo on the app’s Logo screen.",
+    "fr": "Affichez votre logo au centre de l’écran principal.\nPréparez votre logo dans l’écran Logo de l’application."
+  },
+  "firmwares": [
+    "1.19",
+    "1.20"
+  ],
+  "default": false,
+  "order": 60,
+  "category": "screen",
+  "requires": [
+    "core"
+  ],
+  "conflicts": []
+}

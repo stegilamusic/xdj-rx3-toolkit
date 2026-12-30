@@ -1,0 +1,1378 @@
+@import "./helpers.css";
+@import "./icons.css";
+@import "./normalize.css";
+@import "./tables.css";
+@import "./typography.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+	font-size: 16px;
+
+	--main-scroll: theme("colors.grayscale.300");
+	--panels-scroll: hsl(180, 2%, 17%);
+	--toast-background: hsla(240, 12%, 16%, 0.85);
+	--toast-secondary: hsla(240, 12%, 16%, 0.15);
+	--toast-text: hsla(0, 0%, 100%, 0.85);
+
+	/* Valore di riserva: il colore d'accento reale viene impostato via JS (theme.ts). */
+	--primary-color: #1ed760;
+	/* colori degli stems, gli stessi in tutta l'app (Libreria, Stems, coda) */
+	--stem-vocals: #22c55e;
+	--stem-instrumental: #ef4444;
+	--stem-drums: #3b82f6;
+	--radius-panel: 8px;
+	--radius-card: 6px;
+	--radius-cover: 6px;
+	--gap-panel: 8px;
+	--topbar-height: 64px;
+	--font-ui: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+	--primary-text: theme("colors.grayscale.100");
+	--primary-hover: #83bd0f;
+	--secondary-color: hsl(46, 100%, 57%); /* will remove variable */
+}
+
+/* Scuro: tema di default */
+:root[data-theme="dark"] {
+	/* finestra nera, pannelli arrotondati #121212 */
+	--app-background: #000000;
+	--main-background: #121212;
+	--secondary-background: #1f1f1f; /* search pill, input, pulsanti tondi */
+	--foreground: #ffffff;
+	--panels-background: #121212;
+
+	--surface: #181818; /* card a riposo */
+	--surface-hover: #252525; /* card/hover/menu */
+	--row-hover: rgba(255, 255, 255, 0.1);
+	--row-active: rgba(255, 255, 255, 0.2);
+	--muted-foreground: #b3b3b3;
+	--border-subtle: rgba(255, 255, 255, 0.08);
+	--border-strong: #7c7c7c;
+	--sidebar-bg: #121212;
+	--menu-bg: #282828; /* menu a tendina, popup */
+	--menu-hover: rgba(255, 255, 255, 0.1);
+	--chip-bg: rgba(255, 255, 255, 0.07); /* pillole/filtri a riposo */
+	--chip-bg-hover: rgba(255, 255, 255, 0.12);
+	--chip-active-bg: #ffffff;
+	--chip-active-fg: #000000;
+	--skeleton: rgba(255, 255, 255, 0.08);
+	--cover-placeholder: #282828;
+	--scroll-thumb: rgba(255, 255, 255, 0.15);
+	--scroll-thumb-hover: rgba(255, 255, 255, 0.25);
+	--input-hover-border: rgba(255, 255, 255, 0.15);
+	--explicit-bg: rgba(255, 255, 255, 0.6);
+	--explicit-fg: #121212;
+	--range-track: rgba(255, 255, 255, 0.3);
+	--primary-ink: var(--primary-color); /* accento usato come testo */
+	--cover-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+	--menu-shadow: 0 16px 24px rgba(0, 0, 0, 0.3), 0 6px 8px rgba(0, 0, 0, 0.2);
+
+	--table-bg: transparent;
+	--table-zebra: transparent;
+	--table-highlight: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="light"] {
+	/* Chiaro: stessa struttura del tema scuro, colori invertiti.
+	   Finestra grigio chiaro, pannelli bianchi arrotondati. */
+	--app-background: #e8e8e8;
+	--main-background: #ffffff;
+	--secondary-background: #f0f0f0; /* search pill, input, pulsanti tondi */
+	--foreground: #121212;
+	--panels-background: #ffffff;
+
+	--surface: #f6f6f6;
+	--surface-hover: #ebebeb;
+	--row-hover: rgba(0, 0, 0, 0.05);
+	--row-active: rgba(0, 0, 0, 0.1);
+	--muted-foreground: #5e5e5e;
+	--border-subtle: rgba(0, 0, 0, 0.09);
+	--border-strong: #8a8a8a;
+	--sidebar-bg: #ffffff;
+	--menu-bg: #ffffff;
+	--menu-hover: rgba(0, 0, 0, 0.06);
+	--chip-bg: rgba(0, 0, 0, 0.06);
+	--chip-bg-hover: rgba(0, 0, 0, 0.1);
+	--chip-active-bg: #121212;
+	--chip-active-fg: #ffffff;
+	--skeleton: rgba(0, 0, 0, 0.07);
+	--cover-placeholder: #e3e3e3;
+	--scroll-thumb: rgba(0, 0, 0, 0.2);
+	--scroll-thumb-hover: rgba(0, 0, 0, 0.35);
+	--input-hover-border: rgba(0, 0, 0, 0.2);
+	--explicit-bg: rgba(0, 0, 0, 0.55);
+	--explicit-fg: #ffffff;
+	--range-track: rgba(0, 0, 0, 0.2);
+	/* il verde dell'accento come testo su bianco è poco leggibile: più scuro */
+	--primary-ink: color-mix(in srgb, var(--primary-color) 70%, #000);
+	--cover-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+	--menu-shadow:
+		0 8px 24px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.08),
+		0 0 0 1px rgba(0, 0, 0, 0.06);
+
+	--main-scroll: rgba(0, 0, 0, 0.25);
+	--panels-scroll: rgba(0, 0, 0, 0.2);
+	--toast-background: rgba(255, 255, 255, 0.96);
+	--toast-secondary: rgba(0, 0, 0, 0.06);
+	--toast-text: #121212;
+
+	--table-bg: transparent;
+	--table-zebra: transparent;
+	--table-highlight: rgba(0, 0, 0, 0.06);
+}
+
+@layer base {
+	input[type="text"],
+	input[type="password"],
+	input[type="number"],
+	select {
+		border-radius: 4px;
+		background-color: var(--secondary-background);
+		padding: 0 1rem;
+		width: 100%;
+		min-height: 3rem;
+		line-height: 3rem;
+		color: var(--foreground);
+	}
+
+	input[type="text"],
+	input[type="password"],
+	input[type="number"] {
+		padding: 0 16px;
+	}
+
+	input[type="checkbox"] {
+		display: inline-block;
+		position: relative;
+		opacity: 0.5;
+		margin: 3px;
+		border: 2px solid gray;
+		border-radius: 2px;
+		background-color: none;
+		padding: 7px;
+	}
+
+	input[type="checkbox"]:checked {
+		opacity: 1;
+		border-width: 0;
+		background-color: var(--primary-color);
+		/* Il colore della spunta viene impostato via JS (theme.ts), coerente con
+		   --primary-text: scura o chiara in base al contrasto sull'accento scelto. */
+		background-image: var(
+			--checkbox-check,
+			url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' height='18' viewBox='3 3 18 18' width='18'%3E%3Cpath fill='%23141414' d='M 10,17 5,12 6.41,10.59 10,14.17 17.59,6.58 19,8 Z'/%3E%3Cpath d='M0 0h24v24H0z' fill='none'/%3E%3C/svg%3E")
+		);
+		background-position: center center;
+		padding: 9px;
+		color: var(--primary-text);
+	}
+
+	select {
+		background-clip: border-box;
+		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' height='24' viewBox='0 0 24 24' width='24'%3E%3Cpath style='fill:gray;fill-opacity:0.5' d='M7 10l5 5 5-5z'/%3E%3Cpath d='M0 0h24v24H0z' fill='none'/%3E%3C/svg%3E");
+		background-position: calc(100% - 8px) center;
+		background-repeat: no-repeat;
+		background-size: 24px;
+		padding-right: 40px;
+	}
+
+	a {
+		color: dodgerblue;
+	}
+}
+
+@layer components {
+	/* Button */
+	.btn {
+		@apply text-grayscale-900 relative h-8 rounded border border-solid border-transparent px-2 py-0 text-sm font-semibold uppercase;
+
+		font-family: inherit;
+		transition: transform 50ms ease-in-out;
+	}
+
+	.btn:active {
+		transform: scale(0.98);
+	}
+
+	.btn[disabled] {
+		@apply cursor-not-allowed bg-gray-600 text-gray-300 opacity-75;
+	}
+
+	.btn-only-icon {
+		@apply flex w-12 items-center justify-center px-1 py-0;
+
+		min-width: 24px;
+	}
+
+	.btn-primary {
+		/* il colore del testo segue --primary-text, scelto per restare leggibile sull'accento di ogni tema */
+		@apply bg-primary;
+		color: var(--primary-text);
+	}
+	.btn-flat {
+		background-color: rgba(0, 0, 0, 0);
+		color: var(--foreground);
+	}
+
+	.btn-primary:hover {
+		border-color: var(--foreground);
+		background-color: var(--primary-hover);
+	}
+
+	/* Section tabs */
+	.section-tabs {
+		@apply mb-6 mt-4 flex cursor-pointer list-none;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.section-tabs__tab {
+		@apply border-foreground bg-background-main flex-1 rounded-b border-t-4 p-3 text-center text-xl;
+		white-space: nowrap;
+		min-width: max-content;
+	}
+
+	@media (max-width: 767px) {
+		.section-tabs__tab {
+			flex: none;
+			padding-left: 1rem;
+			padding-right: 1rem;
+		}
+	}
+
+	.section-tabs__tab.active {
+		@apply text-primary border-primary bg-background-main;
+	}
+
+	.section-tabs__tab:hover {
+		@apply text-primary border-primary bg-background-secondary;
+		@apply bg-opacity-25;
+	}
+
+	/* Image header */
+	/* banner della pagina artista: a tutta larghezza, titolo enorme */
+	.image-header {
+		margin-top: -1.5rem;
+	}
+	.image-header header {
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		min-height: clamp(280px, 40vh, 500px);
+		margin: 0 -1.5rem 1.5rem;
+		padding: 5rem 1.5rem 1.5rem;
+		background-size: cover;
+		background-position: center 30%;
+	}
+	.image-header header.flex {
+		flex-direction: row;
+		justify-content: flex-start;
+		align-items: flex-end;
+	}
+	.image-header header h1 {
+		font-weight: 800;
+		line-height: 1.15;
+		letter-spacing: -0.035em;
+		text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
+	}
+	.image-header header h2 {
+		margin-top: 0.5rem;
+		font-size: 1rem;
+		font-weight: 400;
+	}
+
+	/* Fixed footer */
+	.fixed-footer footer {
+		@apply sticky bottom-0 mt-6 flex h-16 w-full flex-row items-center justify-end;
+		padding: 0 1rem;
+	}
+
+	@media (max-width: 767px) {
+		.fixed-footer footer {
+			flex-direction: column;
+			height: auto;
+			gap: 0.5rem;
+			align-items: stretch;
+			/* Break out of 95% container */
+			width: 100vw;
+			margin-left: -2.63vw;
+			padding: 0.75rem 2.63vw;
+			padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+			box-sizing: border-box;
+		}
+
+		.fixed-footer footer > * {
+			width: 100%;
+			flex-grow: 0;
+		}
+
+		.fixed-footer footer .btn {
+			width: 100%;
+			padding: 0.875rem 1rem;
+			height: auto;
+			font-size: 1rem;
+			justify-content: center;
+			display: flex;
+			border-radius: 0.5rem;
+		}
+
+		.fixed-footer footer .btn-flat {
+			background: transparent;
+			border: 1px solid var(--border-strong);
+		}
+
+		.fixed-footer footer .btn .material-icons {
+			display: none;
+		}
+	}
+
+	/* Gruppi di impostazioni (Impostazioni, Account): stesso stile ovunque
+	   siano usati, non essendo scoped a una singola pagina. */
+	.settings-group {
+		border-top-width: 1px;
+		border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+	}
+
+	.settings-group__header {
+		display: inline-flex;
+		align-items: center;
+		padding-top: 1.5rem;
+		padding-bottom: 1.5rem;
+		font-size: 1.25rem;
+		font-weight: 600;
+		color: var(--foreground);
+	}
+	.settings-group__header i.material-icons {
+		margin-right: 0.75rem;
+		color: var(--primary-ink);
+	}
+
+	/* Release grid */
+	.release-grid {
+		@apply grid gap-4;
+
+		grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+	}
+
+	/* Card dei risultati (album, artista, brano) */
+	.release {
+		background: var(--surface, #242424);
+		border-radius: 8px;
+		padding: 0.875rem;
+		transition: background 150ms ease;
+		cursor: pointer;
+	}
+	.release:hover {
+		background: var(--surface-hover, #2a2a2a);
+	}
+
+	.tag {
+		padding: 3px;
+		background-color: var(--primary-color);
+		color: var(--primary-text);
+		font-size: 10px;
+		border-radius: 3px;
+	}
+}
+
+/* ── Stile condiviso ── */
+html,
+body,
+button,
+input,
+select,
+textarea {
+	font-family: var(--font-ui);
+}
+body {
+	background: var(--app-background);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1 {
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+h2 {
+	font-size: 1.5rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.secondary-text {
+	color: var(--muted-foreground, #b3b3b3);
+	opacity: 1;
+}
+
+@layer components {
+	/* Tab di sezione → chip a pillola */
+	.section-tabs {
+		gap: 0.5rem;
+		margin: 0.5rem 0 1.5rem;
+		flex-wrap: wrap;
+	}
+	.section-tabs .section-tabs__tab {
+		flex: none;
+		min-width: 0;
+		height: 32px;
+		display: inline-flex;
+		align-items: center;
+		padding: 0 0.875rem;
+		border: none;
+		border-radius: 9999px;
+		background: var(--secondary-background);
+		color: var(--foreground);
+		font-size: 0.875rem;
+		font-weight: 400;
+		transition: background 120ms ease;
+	}
+	.section-tabs .section-tabs__tab:hover {
+		background: var(--surface-hover);
+		color: var(--foreground);
+		--tw-bg-opacity: 1;
+	}
+	.section-tabs .section-tabs__tab.active {
+		background: var(--foreground);
+		color: var(--main-background);
+	}
+
+	/* Card: copertina 6px, hover più chiaro */
+	.release {
+		background: transparent;
+		border-radius: var(--radius-card);
+		padding: 0.75rem;
+	}
+	.release:hover {
+		background: var(--surface-hover);
+	}
+	.release img.rounded {
+		border-radius: var(--radius-cover);
+	}
+}
+
+/* Input e select */
+:root[data-theme="dark"] input[type="text"],
+:root[data-theme="dark"] input[type="password"],
+:root[data-theme="dark"] input[type="number"],
+:root[data-theme="dark"] select {
+	background-color: var(--secondary-background);
+	border: 1px solid transparent;
+	border-radius: 4px;
+	transition:
+		border-color 150ms ease,
+		box-shadow 150ms ease;
+}
+:root[data-theme="dark"] input[type="text"]:hover,
+:root[data-theme="dark"] input[type="password"]:hover,
+:root[data-theme="dark"] input[type="number"]:hover,
+:root[data-theme="dark"] select:hover {
+	border-color: var(--input-hover-border);
+}
+:root[data-theme="dark"] input[type="text"]:focus,
+:root[data-theme="dark"] input[type="password"]:focus,
+:root[data-theme="dark"] input[type="number"]:focus {
+	border-color: transparent;
+	box-shadow: 0 0 0 2px var(--foreground);
+	outline: none;
+}
+
+@layer components {
+	/* Pulsanti a pillola */
+	.btn {
+		height: 2.25rem;
+		padding: 0 1.25rem;
+		border-radius: 9999px;
+		text-transform: none;
+		font-weight: 700;
+		letter-spacing: 0.01em;
+	}
+	.btn-only-icon {
+		padding: 0;
+		width: 2.25rem;
+	}
+	.btn:hover:not([disabled]) {
+		transform: scale(1.04);
+	}
+	.btn-primary:hover {
+		border-color: transparent;
+	}
+
+	/* Bottone play verde tondo, riutilizzabile */
+	.play-fab {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 48px;
+		height: 48px;
+		border: none;
+		border-radius: 50%;
+		background: var(--primary-color);
+		color: #000;
+		cursor: pointer;
+		box-shadow: 0 8px 8px rgba(0, 0, 0, 0.3);
+		transition:
+			transform 100ms ease,
+			opacity 200ms ease,
+			translate 200ms ease;
+	}
+	.play-fab:hover {
+		transform: scale(1.04);
+		filter: brightness(1.08);
+	}
+	.play-fab .material-icons {
+		font-size: 28px;
+	}
+}
+
+/* Scrollbar sottile, stile moderno */
+::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	background: var(--scroll-thumb);
+	border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+	background: var(--scroll-thumb-hover);
+}
+
+/* Home: sfumatura in alto. Sta sullo sfondo dell'area che scorre
+   (non su un riquadro interno), così arriva al bordo e sotto la barra di
+   scorrimento senza stacchi, e scorre insieme alla pagina. */
+main#content:has(> * > .home) {
+	background:
+		linear-gradient(
+				to bottom,
+				color-mix(in srgb, var(--foreground) 8%, var(--main-background)) 0,
+				var(--main-background) 332px
+			)
+			local no-repeat,
+		var(--main-background);
+}
+
+/* ===== Header "hero" delle pagine (album, playlist, artista), condiviso da Libreria e Home ===== */
+/* pagina album / artista / playlist: header "hero" */
+.library__album-page {
+	--hero: #535353;
+	--hero-cover: 232px;
+	position: relative;
+	margin-top: calc(-1 * var(--bleed-top, 1.5rem));
+}
+@media (max-width: 1100px) {
+	.library__album-page {
+		--hero-cover: 192px;
+	}
+}
+.library__album-head {
+	display: flex;
+	align-items: flex-end;
+	gap: 1.5rem;
+	margin: 0 calc(-1 * var(--bleed-x, 1.5rem));
+	padding: 3.5rem var(--bleed-x, 1.5rem) 1.5rem;
+	background:
+		linear-gradient(to bottom, rgba(255, 255, 255, 0.04), transparent),
+		var(--hero);
+	color: #fff;
+}
+.library__album-head > .min-w-0 {
+	flex: 1;
+}
+.library__album-cover {
+	width: var(--hero-cover);
+	height: var(--hero-cover);
+	flex-shrink: 0;
+	border-radius: 4px;
+	overflow: hidden;
+	background: var(--cover-placeholder);
+	box-shadow: 0 4px 60px rgba(0, 0, 0, 0.5);
+}
+.library__album-cover img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.library__album-label {
+	margin: 0 0 0.25rem;
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+.library__album-label::first-letter {
+	text-transform: uppercase;
+}
+.library__album-title {
+	margin: 0.25rem 0 1rem;
+	font-size: clamp(3rem, 6.5vw, 6rem);
+	font-weight: 800;
+	line-height: 1.15;
+	letter-spacing: -0.035em;
+	overflow-wrap: anywhere;
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+}
+.library__album-meta {
+	margin: 0;
+	font-size: 0.875rem;
+	color: rgba(255, 255, 255, 0.85);
+}
+.library__album-meta--artist {
+	margin-bottom: 0.25rem;
+	font-weight: 700;
+	color: #fff;
+}
+
+/* artista con foto: banner a tutta larghezza */
+.library__album-page--banner .library__album-head {
+	min-height: clamp(280px, 40vh, 500px);
+	background:
+		linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 30%, rgba(0, 0, 0, 0.6)),
+		var(--hero-img) center 25% / cover no-repeat,
+		var(--hero);
+}
+.library__album-page--banner .library__album-meta {
+	font-size: 1rem;
+	color: #fff;
+}
+.library__album-page--banner .library__artist-photo {
+	display: none;
+}
+
+/* riga di azioni sotto l'header */
+.library__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1.5rem;
+	margin: 0 calc(-1 * var(--bleed-x, 1.5rem)) 0.5rem;
+	padding: 1.5rem var(--bleed-x, 1.5rem);
+	background: linear-gradient(
+		to bottom,
+		color-mix(in srgb, var(--hero) 70%, var(--main-background)),
+		var(--main-background)
+	);
+}
+/* in tema chiaro la sfumatura sotto l'header è più leggera, per non avere una banda grigia */
+:root[data-theme="light"] .library__actions {
+	background: linear-gradient(
+		to bottom,
+		color-mix(in srgb, var(--hero) 28%, var(--main-background)),
+		var(--main-background)
+	);
+}
+.library__actions .library__actions-play {
+	width: 56px;
+	height: 56px;
+}
+.library__actions .library__actions-play .material-icons {
+	font-size: 34px;
+}
+.library__actions .library__actions-play[disabled] {
+	opacity: 0.4;
+	cursor: default;
+	transform: none;
+}
+.library__actions-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--muted-foreground);
+	cursor: pointer;
+	transition:
+		color 100ms ease,
+		transform 100ms ease;
+}
+.library__actions-icon .material-icons {
+	font-size: 32px;
+}
+.library__actions-icon:hover:not([disabled]) {
+	color: var(--foreground);
+	transform: scale(1.06);
+}
+.library__actions-icon[disabled] {
+	opacity: 0.4;
+	cursor: default;
+}
+.library__actions-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	height: 32px;
+	padding: 0 1rem;
+	border: 1px solid var(--border-strong, #7c7c7c);
+	border-radius: 9999px;
+	background: transparent;
+	color: var(--foreground);
+	font-size: 0.875rem;
+	font-weight: 700;
+	cursor: pointer;
+	transition:
+		border-color 100ms ease,
+		transform 100ms ease;
+}
+.library__actions-pill .material-icons {
+	font-size: 18px;
+}
+.library__actions-pill:hover:not([disabled]) {
+	border-color: var(--foreground);
+	transform: scale(1.04);
+}
+.library__actions-pill[disabled] {
+	opacity: 0.4;
+	cursor: default;
+}
+.library__actions-sort {
+	margin-left: auto;
+}
+.library__artist-photo {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--hero-cover);
+	height: var(--hero-cover);
+	flex-shrink: 0;
+	border-radius: 9999px;
+	overflow: hidden;
+	background: var(--cover-placeholder);
+	box-shadow: 0 4px 60px rgba(0, 0, 0, 0.5);
+}
+.library__artist-photo img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.library__artist-photo .material-icons {
+	font-size: 96px;
+	opacity: 0.3;
+}
+
+/* badge "E" dei brani espliciti */
+.track-explicit {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	border-radius: 2px;
+	background: var(--explicit-bg);
+	color: var(--explicit-fg);
+	font-size: 10.5px;
+	font-weight: 700;
+	line-height: 1;
+}
+
+/* brano in riproduzione: equalizzatore verde al posto del numero */
+.library__eq {
+	display: none;
+	align-items: flex-end;
+	justify-content: center;
+	gap: 2px;
+	width: 14px;
+	height: 14px;
+	vertical-align: middle;
+}
+.library__eq i {
+	width: 2px;
+	height: 100%;
+	background: var(--primary-color);
+	border-radius: 1px;
+	transform-origin: bottom;
+	animation: library-eq 0.9s ease-in-out infinite alternate;
+}
+.library__eq i:nth-child(2) {
+	animation-delay: -0.3s;
+}
+.library__eq i:nth-child(3) {
+	animation-delay: -0.6s;
+}
+.library__eq i:nth-child(4) {
+	animation-delay: -0.15s;
+}
+@keyframes library-eq {
+	from {
+		transform: scaleY(0.25);
+	}
+	to {
+		transform: scaleY(1);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.library__eq i {
+		animation: none;
+		transform: scaleY(0.7);
+	}
+}
+.library__row--current:not(:hover) .library__eq {
+	display: inline-flex;
+}
+.library__row--current:not(:hover):has(.library__eq) .library__num-play {
+	display: none !important;
+}
+.library__row--current .library__num,
+.library__row--current .library__num-play {
+	color: var(--primary-ink);
+	opacity: 1;
+}
+/* righe tracce: artista sotto il titolo */
+.library__album-tracks .text-xs {
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--muted-foreground);
+	opacity: 1;
+}
+
+/* pannello Stems a destra: titolo e coda vuota */
+.side-panel__title {
+	position: absolute;
+	top: 0.4rem;
+	left: 3.25rem;
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.5rem;
+	pointer-events: none;
+}
+.side-panel__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 2.5rem 1.5rem;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+	text-align: center;
+}
+.side-panel__empty .material-icons {
+	margin-bottom: 0.5rem;
+	font-size: 40px;
+	opacity: 0.6;
+}
+.side-panel__empty-title {
+	color: var(--foreground);
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+/* ===== Impostazioni: colonna centrata, titoli di sezione in grassetto,
+   etichette a sinistra e interruttori verdi a destra ===== */
+.settings-page {
+	max-width: 860px;
+	margin: 0 auto;
+	padding-top: 1rem;
+}
+/* titoli delle pagine: stessa misura del saluto della Home ("Good morning") */
+.page-title,
+.settings-page__title {
+	margin: 0.5rem 0 1.5rem;
+	font-size: 2rem;
+	font-weight: 800;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+}
+.page-title--tight {
+	margin-bottom: 0.5rem;
+}
+/* tanti pulsanti accanto ai campi: qui non si ingrandiscono */
+.settings-page .btn:not([disabled]) {
+	transform: none;
+}
+.settings-page .settings-group {
+	border: none;
+	margin-bottom: 0.5rem;
+}
+.settings-page .settings-group__header {
+	padding: 0.75rem 0 0.5rem;
+	font-size: 1rem;
+	font-weight: 700;
+}
+.settings-page .settings-group__header i.material-icons {
+	margin-right: 0.5rem;
+	font-size: 18px;
+	color: var(--muted-foreground);
+}
+.settings-page details > div {
+	margin: 0.25rem 0 1.25rem !important;
+}
+.settings-page details > div > * + * {
+	margin-top: 0.5rem !important;
+}
+/* Impostazioni: un solo elenco, etichetta a sinistra e controllo a destra.
+   Le vecchie colonne affiancate (cartelle, titoli, download, tag) avevano
+   interruttori sparsi a larghezze diverse. Specificità doppia: deve vincere
+   sullo stile "scoped" della pagina, che le mette in riga (display: flex). */
+.settings-page .settings-container.settings-container {
+	display: block !important;
+}
+.settings-page .settings-container > * {
+	width: 100% !important;
+	margin-left: 0 !important;
+	margin-right: 0 !important;
+}
+.settings-page .settings-container > * + * {
+	margin-top: 0.5rem;
+}
+.settings-page
+	.settings-container__third--only-checkbox.settings-container__third--only-checkbox {
+	align-items: stretch !important;
+}
+.settings-page .with-checkbox.with-checkbox {
+	width: 100%;
+}
+.settings-page .with-checkbox {
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1.5rem;
+	min-height: 36px;
+	margin-bottom: 0 !important;
+}
+/* etichette di interruttori e campi: stessa misura, stesso colore, stesso bordo sinistro */
+.settings-page .with-checkbox .checkbox-text.checkbox-text {
+	margin-left: 0;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.settings-page .input-group .input-group-text.input-group-text,
+.settings-page details > div > p:not(.secondary-text) {
+	margin-left: 0;
+	padding-left: 0;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.settings-page .with-checkbox:hover .checkbox-text {
+	color: var(--foreground);
+}
+.settings-page .with-checkbox [type="checkbox"] {
+	position: relative;
+	flex-shrink: 0;
+	width: 40px;
+	height: 24px;
+	margin: 0;
+	border: none !important;
+	border-radius: 9999px;
+	background: #727272 !important;
+	background-image: none !important;
+	box-shadow: none !important;
+	appearance: none;
+	-webkit-appearance: none;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+.settings-page .with-checkbox [type="checkbox"]::before {
+	content: "";
+	position: absolute;
+	top: 4px;
+	left: 4px;
+	width: 16px;
+	height: 16px;
+	border-radius: 9999px;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+	transition: transform 150ms ease;
+}
+.settings-page .with-checkbox [type="checkbox"]:checked {
+	background: var(--primary-color) !important;
+}
+.settings-page .with-checkbox [type="checkbox"]:checked::before {
+	transform: translateX(16px);
+}
+.settings-page .with-checkbox [type="checkbox"]:hover:not(:checked) {
+	background: #8a8a8a !important;
+}
+.settings-page .with-checkbox [type="checkbox"]:focus-visible {
+	outline: 2px solid var(--foreground);
+	outline-offset: 2px;
+}
+.settings-page .with-checkbox [type="checkbox"]:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+	.settings-page .with-checkbox [type="checkbox"],
+	.settings-page .with-checkbox [type="checkbox"]::before {
+		transition: none;
+	}
+}
+
+/* libreria vuota (es. nessun preferito) */
+.library-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 4rem 1rem;
+	text-align: center;
+}
+.library-empty__icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 72px;
+	height: 72px;
+	margin-bottom: 0.75rem;
+	border-radius: 9999px;
+	background: linear-gradient(135deg, #450af5, #c4efd9);
+	color: #fff;
+}
+.library-empty__icon .material-icons {
+	font-size: 36px;
+}
+.library-empty__title {
+	font-size: 1.5rem;
+	font-weight: 700;
+}
+.library-empty__text {
+	color: var(--muted-foreground);
+}
+
+/* sezioni sempre aperte (Impostazioni, Account): niente triangolino davanti al titolo */
+.settings-page details:not(.with-arrow) > summary {
+	list-style: none;
+	cursor: default;
+}
+.settings-page details:not(.with-arrow) > summary::-webkit-details-marker {
+	display: none;
+}
+
+/* ===== Elenco brani (Libreria, Stems) ===== */
+.sp-tracks {
+	table-layout: fixed;
+	width: 100%;
+	min-width: 32rem;
+}
+.sp-tracks th,
+.sp-tracks td {
+	padding: 0 8px !important;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--muted-foreground);
+}
+.sp-tracks th {
+	height: 36px;
+	font-size: 0.875rem;
+	font-weight: 400;
+	user-select: none;
+}
+.sp-tracks th:hover {
+	color: var(--foreground);
+}
+.sp-tracks th.sort-asc,
+.sp-tracks th.sort-desc {
+	color: var(--foreground);
+}
+.sp-tracks th.sort-asc::after,
+.sp-tracks th.sort-desc::after {
+	padding-left: 4px;
+	font-size: 0.65em;
+	color: var(--primary-ink);
+}
+.sp-tracks th.sort-asc::after {
+	content: "\25b2";
+}
+.sp-tracks th.sort-desc::after {
+	content: "\25bc";
+}
+.sp-tracks td {
+	height: 56px;
+	font-size: 0.875rem;
+}
+.sp-tracks td:first-child {
+	padding-left: 16px !important;
+}
+.sp-tracks .sp-tracks__c {
+	text-align: center;
+}
+.sp-tracks .sp-tracks__r {
+	text-align: right;
+}
+.sp-tracks__clock {
+	font-size: 18px !important;
+	vertical-align: middle;
+}
+.sp-tracks__lossless {
+	color: var(--foreground) !important;
+	font-weight: 400 !important;
+}
+.sp-tracks .sp-tracks__num {
+	text-align: right;
+	font-size: 1rem;
+	font-variant-numeric: tabular-nums;
+	opacity: 1;
+}
+.sp-tracks__play {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--foreground) !important;
+	cursor: pointer;
+}
+.sp-tracks__play .material-icons {
+	font-size: 22px;
+	vertical-align: middle;
+}
+.sp-tracks .library__row--current .library__num-text,
+.sp-tracks .library__row--current .sp-title__name {
+	color: var(--primary-ink);
+}
+/* cuore e menu compaiono al passaggio (il cuore resta se è tra i preferiti) */
+.sp-tracks tbody tr:not(:hover) .tactions__btn:not(.tactions__btn--fav) {
+	opacity: 0;
+}
+
+.sp-title {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.sp-title__img {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 40px;
+	height: 40px;
+	border-radius: 4px;
+	object-fit: cover;
+	background: var(--cover-placeholder);
+}
+.sp-title__img .material-icons {
+	font-size: 18px;
+}
+.sp-title__text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.sp-title__name,
+.sp-title__sub {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sp-title__name {
+	font-size: 1rem;
+	line-height: 1.5rem;
+	color: var(--foreground);
+}
+.sp-title__sub {
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--muted-foreground);
+}
+.sp-link,
+a.sp-link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+.sp-link:hover {
+	color: var(--foreground);
+	text-decoration: underline;
+}
+.sp-w-num {
+	width: 56px;
+}
+.sp-w-album {
+	width: 24%;
+}
+.sp-w-bpm {
+	width: 60px;
+}
+.sp-w-key {
+	width: 60px;
+}
+.sp-w-format {
+	width: 64px;
+}
+.sp-w-added {
+	width: 140px;
+}
+.sp-w-time {
+	width: 64px;
+}
+.sp-w-actions {
+	width: 76px;
+}
+@container (max-width: 1000px) {
+	.sp-tracks .col-added {
+		display: none;
+	}
+}
+
+/* elenchi di album, artisti e playlist: tonalità e formato come testo grigio, senza badge colorati */
+.library__album-tracks .library__badge {
+	padding: 0;
+	background: transparent !important;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+.library__album-tracks .library__badge--lossless {
+	color: var(--foreground);
+}
+.library__album-tracks td {
+	color: var(--muted-foreground);
+}
+.sp-w-stems {
+	width: 92px;
+}
+
+/* cursori: mai il colore di sistema, sempre quello del tema */
+input[type="range"] {
+	accent-color: var(--primary-color);
+}
+/* cursore delle impostazioni: barra sottile riempita col colore
+   del tema fino al valore (--val), pallino che compare al passaggio del mouse */
+.settings-range {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-width: 360px;
+}
+.settings-range__value {
+	min-width: 3ch;
+	color: var(--muted-foreground);
+	font-size: 0.875rem;
+	font-variant-numeric: tabular-nums;
+}
+.settings-page input[type="range"].slider {
+	flex: 1 1 auto;
+	height: 16px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+}
+.settings-page input[type="range"].slider::-webkit-slider-runnable-track {
+	height: 4px;
+	border-radius: 9999px;
+	background: linear-gradient(
+		to right,
+		var(--foreground) 0 var(--val, 50%),
+		var(--range-track) var(--val, 50%) 100%
+	);
+}
+.settings-page input[type="range"].slider:hover::-webkit-slider-runnable-track,
+.settings-page
+	input[type="range"].slider:focus-visible::-webkit-slider-runnable-track {
+	background: linear-gradient(
+		to right,
+		var(--primary-color) 0 var(--val, 50%),
+		var(--range-track) var(--val, 50%) 100%
+	);
+}
+.settings-page input[type="range"].slider::-webkit-slider-thumb {
+	width: 12px;
+	height: 12px;
+	margin-top: -4px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--foreground);
+	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+	opacity: 0;
+	-webkit-appearance: none;
+	appearance: none;
+	transition: opacity 100ms ease;
+}
+.settings-page input[type="range"].slider:hover::-webkit-slider-thumb,
+.settings-page input[type="range"].slider:focus-visible::-webkit-slider-thumb {
+	opacity: 1;
+}
+
+/* ── Card uniformi (Home, Libreria): stessa misura ovunque ── */
+.sp-card-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+	gap: 0.25rem;
+	margin: 0 -0.75rem;
+}
+/* una sola riga: il resto con "Mostra tutto" */
+.sp-card-grid--row {
+	grid-template-rows: auto;
+	grid-auto-rows: 0;
+	row-gap: 0;
+	overflow: hidden;
+}
+.sp-card-grid--row > * {
+	min-height: 0;
+}
+.sp-card {
+	min-width: 0;
+	padding: 0.75rem;
+	border-radius: var(--radius-card);
+	background: transparent;
+	color: var(--foreground);
+	cursor: pointer;
+	transition: background 200ms ease;
+}
+.sp-card:hover {
+	background: var(--surface-hover);
+}
+.sp-card__cover {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 1 / 1;
+	margin-bottom: 0.5rem;
+	border-radius: var(--radius-cover);
+	background: var(--cover-placeholder);
+	color: var(--muted-foreground);
+	box-shadow: var(--cover-shadow);
+}
+.sp-card__cover img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	border-radius: inherit;
+}
+.sp-card__cover > .material-icons {
+	font-size: 64px;
+}
+.sp-card__cover--round {
+	border-radius: 9999px;
+}
+.sp-card__fab {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	opacity: 0;
+	translate: 0 8px;
+}
+.sp-card:hover .sp-card__fab,
+.sp-card__fab:focus-visible {
+	opacity: 1;
+	translate: 0 0;
+}
+.sp-card__title {
+	margin: 0 0 0.25rem;
+	overflow: hidden;
+	font-size: 1rem;
+	font-weight: 400;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sp-card__sub {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}

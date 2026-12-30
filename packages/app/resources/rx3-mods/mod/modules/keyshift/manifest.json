@@ -1,0 +1,22 @@
+{
+  "id": "keyshift",
+  "name": {
+    "en": "Key Shift",
+    "fr": "Key Shift"
+  },
+  "description": {
+    "en": "Change track keys during playback.",
+    "fr": "Modifier la tonalité des morceaux pendant la lecture."
+  },
+  "firmwares": [
+    "1.19",
+    "1.20"
+  ],
+  "default": true,
+  "order": 33,
+  "category": "harmonic-mixing",
+  "requires": [
+    "core"
+  ],
+  "conflicts": []
+}

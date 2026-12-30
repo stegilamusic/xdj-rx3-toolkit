@@ -1,0 +1,11 @@
+{
+	"drive.empty": "Aucune clé USB",
+	"stems.needOutput": "Choisissez une clé USB en haut à droite.",
+	"error.window": "Impossible d’ouvrir la fenêtre de sélection. Relancez RX3 Toolkit, puis réessayez.",
+	"error.keyPackage": "La vérification de {name} a échoué. Mettez RX3 Toolkit à jour ou choisissez vous-même un fichier de clé de chiffrement.",
+	"error.keyPackage.details": "La vérification de {name} a échoué. Mettez RX3 Toolkit à jour ou choisissez vous-même un fichier de clé de chiffrement.",
+	"error.keyPackage.summary": "Les fichiers téléchargés n’ont pas passé la vérification. Mettez RX3 Toolkit à jour avant de réessayer.",
+	"ui.destinationMismatch": "Destination : {destination}. La clé sélectionnée en haut à droite est {drive}.",
+	"tutorial.startUsb": "Exportez vos playlists rekordbox sur votre clé USB. Attendez la fin de l’export, fermez rekordbox, puis sélectionnez la clé en haut à droite.",
+	"bridge.stopAndQuit": "Arrêter et quitter"
+}
