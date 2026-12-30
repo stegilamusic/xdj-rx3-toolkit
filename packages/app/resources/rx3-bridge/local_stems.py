@@ -17,7 +17,6 @@ import os
 import pathlib
 import re
 import shutil
-import ssl
 import subprocess
 import sys
 import tempfile
@@ -70,63 +69,12 @@ def _toolkit():
     return engine, processes, provisioning, separation
 
 
-def adapt():
-    """Corregge l'installazione del toolkit, per la pagina Stems e per Mod."""
-    _, _, provisioning, _ = _toolkit()
-    install_packages = provisioning.install_packages
-    subprocess_environment = provisioning.Runtime.subprocess_environment
-
-    def commands(environment, profile):
-        """torchvision deve venire dallo stesso indice di PyTorch.
-
-        Il motore la richiede senza dire quale: con l'ultima pip cambierebbe
-        PyTorch con quello di PyPI, che su Windows non usa la scheda video.
-        torch-directml invece sceglie da solo la versione di tutti e due.
-        """
-        torch = None
-        for label, command in install_packages(environment, profile):
-            if "--index-url" in command and profile.key != "directml":
-                torch = command[-1]
-                command = [*command, "torchvision"]
-            elif torch:
-                command = [*command, torch]
-            yield label, command
-
-    def variables(runtime):
-        values = subprocess_environment(runtime)
-        bundle = _certificates(runtime, provisioning.data_directory())
-        if bundle:
-            values.setdefault("REQUESTS_CA_BUNDLE", str(bundle))
-        return values
-
-    provisioning.install_packages = commands
-    provisioning.Runtime.subprocess_environment = variables
-
-
 def _package_file(runtime, name):
     """Un file dei pacchetti installati, o None."""
     for folder in ("Lib/site-packages", "lib/python*/site-packages"):
         for path in runtime.environment.glob(f"{folder}/{name}"):
             return path
     return None
-
-
-def _certificates(runtime, folder):
-    """I certificati del motore insieme a quelli di cui si fida il sistema.
-
-    Gli antivirus che controllano il traffico lo firmano con un certificato
-    loro: Windows lo conosce, l'elenco usato dal motore per scaricare no.
-    """
-    known = _package_file(runtime, "certifi/cacert.pem")
-    if not known:
-        return None
-    system = ssl.create_default_context().get_ca_certs(binary_form=True)
-    text = known.read_text(encoding="utf-8") + "\n" + "".join(
-        ssl.DER_cert_to_PEM_cert(certificate) for certificate in system)
-    bundle = folder / "certificates.pem"
-    if not bundle.is_file() or bundle.read_text(encoding="utf-8") != text:
-        bundle.write_text(text, encoding="utf-8")
-    return bundle
 
 
 def acceleration():

@@ -253,7 +253,6 @@ sys.path[:0] = [str(resources / "rx3-bridge"), str(resources / "rx3-mods")]
 import local_stems
 from app.stems import processes, provisioning
 
-local_stems.adapt()
 certifi = temporary / "runtime/Lib/site-packages/certifi/cacert.pem"
 certifi.parent.mkdir(parents=True)
 certifi.write_text("quelli del motore")
@@ -360,10 +359,11 @@ describe.skipIf(!python)("local_stems.py: preparazione", () => {
 			for (const command of [pip, torch, engine])
 				expect(command).toContain("--no-cache-dir");
 			// PyTorch per la scheda video, e niente che poi lo sostituisca
-			expect(torch).toContain("torchvision");
-			expect(engine).toContain(
-				torch.find((name: string) => name.startsWith("torch=="))
-			);
+			for (const name of ["torch==", "torchvision=="]) {
+				const pinned = torch.find((item: string) => item.startsWith(name));
+				expect(pinned).toBeDefined();
+				expect(engine).toContain(pinned);
+			}
 		} finally {
 			fs.rmSync(temporary, { recursive: true, force: true });
 		}

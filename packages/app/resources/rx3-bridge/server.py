@@ -217,7 +217,6 @@ def make_bridge(link):
         def app_stems_release(self):
             separator.release()
 
-    local_stems.adapt()
     separator = local_stems.Separator()
     bridge = AppBridge()
     return bridge, frozenset(toolkit.operations(bridge))
