@@ -62,7 +62,7 @@ jobs:
             platform: darwin
             arch: arm64
           - name: macOS Intel
-            os: macos-latest
+            os: macos-15-intel
             platform: darwin
             arch: x64
           - name: Linux x64
@@ -83,14 +83,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y fakeroot dpkg
 
       - run: pnpm install --frozen-lockfile
-
-      # ffmpeg-static scarica il binario per il sistema su cui si installa:
-      # per la versione Intel del Mac serve quello x64 anche su un runner arm64
-      - name: Download ffmpeg for the target architecture
-        if: matrix.platform == 'darwin' && matrix.arch == 'x64'
-        run: node node_modules/ffmpeg-static/install.js
-        env:
-          npm_config_arch: x64
 
       - run: pnpm build
 
