@@ -322,10 +322,6 @@ const en = {
 				title: "Logo",
 				text: "Your image at the centre of the main screen, with a preview.",
 			},
-			stems: {
-				title: "Stems",
-				text: "Vocals, drums and instrumental prepared on this computer, starting from a rekordbox playlist.",
-			},
 		},
 	},
 	library: {

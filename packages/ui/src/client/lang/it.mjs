@@ -323,10 +323,6 @@ const it = {
 				title: "Logo",
 				text: "La tua immagine al centro della schermata principale, con l'anteprima.",
 			},
-			stems: {
-				title: "Stems",
-				text: "Voce, batteria e base preparate su questo computer, a partire da una playlist di rekordbox.",
-			},
 		},
 	},
 	library: {

@@ -15,7 +15,6 @@ const FEATURES = {
 	modules: "extension",
 	samples: "apps",
 	logo: "image",
-	stems: "graphic_eq",
 };
 
 const isBusy = computed(
