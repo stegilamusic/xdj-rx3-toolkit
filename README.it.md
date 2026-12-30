@@ -60,7 +60,7 @@ Ogni brano mostra quali stems ha. Da lì, con un clic, il file preparato va sull
 La mod sta sulla chiavetta USB. La console parte con la mod solo se c'è quella chiavetta, e sulla console non si scrive niente: accendila senza e torna come prima.
 
 > [!CAUTION]
-> La mod non è ufficiale e può bloccare la console. Finora ha girato nell'emulatore con il firmware 1.20, non su una XDJ-RX3 vera. Provala prima a casa, a tuo rischio.
+> La mod non è ufficiale e può bloccare la console. Questa versione ha girato solo nell'emulatore, con il firmware 1.20. Versioni precedenti sono state provate su una XDJ-RX3 vera, e una volta il suono si è fermato mentre i deck continuavano a suonare: la causa non si conosce ancora. Provala prima a casa, a tuo rischio.
 
 > [!IMPORTANT]
 > **Il firmware e la chiave non sono inclusi.** Per preparare la chiavetta serve la chiave della console. Si prende dal pacchetto open source sul sito del
