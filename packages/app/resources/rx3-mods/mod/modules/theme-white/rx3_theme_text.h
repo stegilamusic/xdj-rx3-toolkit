@@ -81,7 +81,7 @@ static void theme_inks_prepare(const uint32_t *stock)
         uint32_t body = stock[style * 8u + 3u];
         unsigned int channel[3] = {body >> 16 & 0xffu, body >> 8 & 0xffu, body & 0xffu};
         if (theme_spread(channel[0], channel[1], channel[2]) > THEME_COLOUR_SPREAD) {
-            theme_ink(channel);
+            theme_ink(channel, THEME_INK_LIGHT);
         } else {
             unsigned int level = theme_luma(channel[0], channel[1], channel[2]);
             theme_tone(level, theme_neutral_ink(level), channel);

@@ -1,9 +1,9 @@
 {
 	"repository": "https://github.com/stegilamusic/xdj-rx3-mods",
-	"commit": "af44d3b49fe4822bc549e7d1993ebe33c816e622",
-	"version": "1.1.1-178-gaf44d3b",
+	"commit": "37c15ca4603a9a19e7a211d0d62ce2818d5eb287",
+	"version": "1.1.1-179-g37c15ca",
 	"hook": {
 		"file": "prebuilt/librx3_core.so",
-		"sha256": "33116128f1dff14d4d67a3bc860cbced57541ec9963c6e87ce9a78f6d4937650"
+		"sha256": "b1ec7092f6b40b8320edc33e63a9ea1f3e08941a0d81e36359d1083515740664"
 	}
 }

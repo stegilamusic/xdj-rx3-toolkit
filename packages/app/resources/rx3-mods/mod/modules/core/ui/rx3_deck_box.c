@@ -11,9 +11,12 @@
  *
  * The line under the name has the colour the drive was given in rekordbox. Its
  * default, blue, becomes the grey of the frame. The other seven were chosen by
- * the DJ and stay. The player repeats that colour in a line on top of each
- * strip. That line is left out: on the main screen it continues the block with
- * the title up to the frame, and under a list it takes the ground's colour.
+ * the DJ and stay. This line and the three between the rows lie on the row
+ * below, which the player paints again on its own when the deck in use changes
+ * or a track is loaded: the line follows it, or that row would lose it. The
+ * player repeats the drive's colour in a line on top of each strip. That line
+ * is left out: on the main screen it continues the block with the title up to
+ * the frame, and under a list it takes the ground's colour.
  */
 #include "../services/rx3_hooks.h"
 #include "../services/rx3_images.h"
@@ -55,8 +58,7 @@
 #define DECK_LINE_LAYER 0x1101u
 #define DECK_LINE_X1    11u
 #define DECK_LINE_X2    179u
-#define DECK_LINE_Y     46u
-#define DECK_LINE_THICK 3u
+#define DECK_LINES      4u
 #define DECK_LINE_BLUE  0xff100700u
 #define DECK_LINE_GREY  0xff0c190cu
 
@@ -165,13 +167,45 @@ static void deck_frame_updated(int deck, int in_use)
     *shown = state;
 }
 
+/* The line under the name and the three between the rows: where each starts, how
+   thick it is, and where the row it lies on starts. */
+static const struct {
+    uint8_t top, thick, row;
+} deck_line[DECK_LINES] = {{46u, 3u, 46u}, {88u, 2u, 89u}, {132u, 2u, 133u}, {176u, 2u, 177u}};
+/* Their colours on each deck, 0 until they have been painted. */
+static uint32_t deck_line_colour[2][DECK_LINES];
+
 int rx3_deck_box_line(uint16_t layer, const uint16_t box[4], uint32_t *colour)
 {
-    if (!original_deck_frame || layer != DECK_LINE_LAYER || *colour != DECK_LINE_BLUE ||
-        box[0] != DECK_LINE_X1 || box[2] != DECK_LINE_X2 || box[3] != box[1] + DECK_LINE_THICK ||
-        (box[1] != DECK_LINE_Y && box[1] != DECK_LINE_Y + DECK_FRAME_STEP)) return 0;
-    *colour = DECK_LINE_GREY;
-    return 1;
+    if (!original_deck_frame || layer != DECK_LINE_LAYER || box[0] != DECK_LINE_X1 ||
+        box[2] != DECK_LINE_X2) return 0;
+    unsigned int deck = box[1] >= DECK_FRAME_STEP;
+    unsigned int top = box[1] - deck * DECK_FRAME_STEP;
+    for (unsigned int i = 0; i < DECK_LINES; i++) {
+        if (top != deck_line[i].top || box[3] != box[1] + deck_line[i].thick) continue;
+        int blue = !i && *colour == DECK_LINE_BLUE;
+        if (blue) *colour = DECK_LINE_GREY;
+        deck_line_colour[deck][i] = *colour;
+        return blue;
+    }
+    return 0;
+}
+
+int rx3_deck_box_row(uint16_t layer, uint16_t box[4], uint32_t *colour)
+{
+    if (!original_deck_frame || layer != DECK_LINE_LAYER || box[0] != DECK_LINE_X1) return 0;
+    unsigned int deck = box[1] >= DECK_FRAME_STEP;
+    unsigned int top = box[1] - deck * DECK_FRAME_STEP;
+    for (unsigned int i = 0; i < DECK_LINES; i++) {
+        if (top != deck_line[i].row || !deck_line_colour[deck][i] ||
+            box[3] <= box[1] + deck_line[i].thick) continue;
+        box[1] = (uint16_t)(deck * DECK_FRAME_STEP + deck_line[i].top);
+        box[2] = DECK_LINE_X2;
+        box[3] = (uint16_t)(box[1] + deck_line[i].thick);
+        *colour = deck_line_colour[deck][i];
+        return 1;
+    }
+    return 0;
 }
 
 static int strip_line_install(void)
@@ -213,5 +247,6 @@ int rx3_deck_box_remove(void)
     }
     if (!uninstall_hook(&deck_frame_hook)) return 0;
     original_deck_frame = 0;
+    memset(deck_line_colour, 0, sizeof(deck_line_colour));
     return 1;
 }

@@ -22,7 +22,9 @@ struct rx3_native_image {
 /* Display-mode policy, supplied by one owner. The callbacks run on the
  * render thread and must not allocate, perform I/O or wait. */
 struct rx3_image_policy {
-    /* A stock image is about to be drawn. */
+    /* A stock image is about to be drawn, by the player or by the core, or to
+       lend its pixels to one of the core's. A light record published from here
+       is the one that draw shows. */
     void (*drawn)(unsigned int image);
     /* A solid fill while the light variant is shown, outside the core's own
        panel painting. Colour: blue bits 0-4, green 8-13, red 16-20. Return
@@ -36,9 +38,12 @@ struct rx3_image_policy {
 struct rx3_image_service {
     /* Nonzero once both tables exist. */
     int (*variants_ready)(void);
-    /* Render thread. Private, replaced and table-resident records return 0. */
+    /* Any thread, once the variants are ready. Private, replaced and
+       table-resident records return 0. */
     int (*native_image)(unsigned int image, struct rx3_native_image *);
-    /* Render thread. Point the light record at resident converted pixels. */
+    /* Render thread. Point the light record at converted pixels. They stay as
+       they are until the record points elsewhere: the player reads them when
+       it draws the image, and keeps nothing. */
     int (*publish_variant)(unsigned int image, const uint16_t *pixels);
     /* Render thread, at a render-pass boundary. */
     void (*select_variant)(int light);

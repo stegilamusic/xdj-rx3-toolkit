@@ -96,17 +96,17 @@ static void theme_tone(unsigned int level, unsigned int value, unsigned int chan
     }
 }
 
-/* A colour used as ink: the same hue, taken down until it reads at 4.5 to 1 on
- * the light panels. Lightness is measured on squared channels, close enough
- * to the display's own curve. */
-static void theme_ink(unsigned int channel[3])
+/* A colour used as ink: the same hue, taken down until it is no lighter than
+ * `most`, which for lettering makes 4.5 to 1 on the light panels. Lightness is
+ * measured on squared channels, close enough to the display's own curve. */
+static void theme_ink(unsigned int channel[3], unsigned int most)
 {
     unsigned int light = (channel[0] * channel[0] * THEME_LUMA_RED +
                           channel[1] * channel[1] * THEME_LUMA_GREEN +
                           channel[2] * channel[2] * THEME_LUMA_BLUE) >> 8;
-    if (light <= THEME_INK_LIGHT)
+    if (light <= most)
         return;
-    unsigned int square = (THEME_INK_LIGHT << 16) / light, scale = 0u;
+    unsigned int square = (most << 16) / light, scale = 0u;
     for (unsigned int bit = 0x80u; bit; bit >>= 1)
         if ((scale | bit) * (scale | bit) <= square) scale |= bit;
     for (unsigned int i = 0; i < 3u; i++)
@@ -129,12 +129,20 @@ struct theme_picture {
     unsigned int width, height;
     unsigned int keyed, neutral, peak, solid, boxes;
     unsigned int greys[256];
+    /* How many rows each neutral fills from side to side, up to 255. */
+    uint8_t across[256];
     /* Coloured rectangles: whatever lies on them keeps its stock contrast. */
     struct theme_box box[THEME_BOXES];
     uint8_t column[THEME_PICTURE_WIDTH];
     /* The new lightness of each neutral, and that of the panel. */
     uint8_t level[256];
     unsigned int ground;
+    /* A ring that stands for a colour: its hue, and the panel it lies on. */
+    unsigned int ring, hue[3], paper[3];
+    /* Colours already converted, each where its own bits send it. */
+    uint16_t known[THEME_KNOWN_COLOURS], made[THEME_KNOWN_COLOURS];
+    /* A rail tile, its navy ground turned grey. */
+    uint16_t rail[THEME_RAIL_WIDTH * THEME_RAIL_HEIGHT];
 };
 
 static int theme_coloured(uint16_t pixel)
@@ -146,6 +154,29 @@ static int theme_coloured(uint16_t pixel)
     return theme_spread(red, green, blue) > THEME_COLOUR_SPREAD;
 }
 
+/* What a pixel counts as while a picture is read. Pictures are flat, so a row
+ * asks once for each run of the same pixel. */
+struct theme_kind {
+    /* The lightness of a neutral, the strongest channel of a colour. */
+    uint8_t coloured, level;
+};
+static struct theme_kind theme_kind_of(uint16_t pixel)
+{
+    struct theme_kind kind = {0u, 0u};
+    unsigned int red, green, blue;
+    if (pixel == COLOUR_KEY)
+        return kind;
+    theme_unpack(pixel, &red, &green, &blue);
+    if (theme_spread(red, green, blue) <= THEME_COLOUR_SPREAD) {
+        kind.level = (uint8_t)theme_luma(red, green, blue);
+        return kind;
+    }
+    unsigned int high = red > green ? red : green;
+    kind.level = (uint8_t)(blue > high ? blue : high);
+    kind.coloured = 1u;
+    return kind;
+}
+
 static const struct theme_box *theme_box_at(const struct theme_picture *picture,
                                             unsigned int x, unsigned int y)
 {
@@ -155,6 +186,23 @@ static const struct theme_box *theme_box_at(const struct theme_picture *picture,
             return box;
     }
     return 0;
+}
+
+/* Whether any rectangle found so far crosses this row. */
+static int theme_row_boxed(const struct theme_picture *picture, unsigned int y)
+{
+    for (unsigned int i = 0; i < picture->boxes; i++)
+        if (y >= picture->box[i].top && y <= picture->box[i].bottom) return 1;
+    return 0;
+}
+
+/* Where the run of the pixel at `x` ends in this row. */
+static unsigned int theme_same_until(const struct theme_picture *picture, const uint16_t *row,
+                                     unsigned int x)
+{
+    unsigned int end = x + 1u;
+    while (end < picture->width && row[end] == row[x]) end++;
+    return end;
 }
 
 static int theme_run_coloured(const struct theme_picture *picture, unsigned int y,
@@ -189,6 +237,23 @@ static void theme_find_box(struct theme_picture *picture, unsigned int y,
     box->left = left; box->right = right; box->top = y; box->bottom = bottom;
 }
 
+/* What a rail tile shows is white or grey over the navy, soft edges included:
+ * its red, the channel the navy has least of, tells how much. */
+static void theme_grey_rail(struct theme_picture *picture)
+{
+    unsigned int navy, green, blue;
+    theme_unpack(THEME_RAIL_NAVY, &navy, &green, &blue);
+    for (unsigned int i = 0; i < THEME_RAIL_WIDTH * THEME_RAIL_HEIGHT; i++) {
+        uint16_t pixel = picture->pixels[i];
+        unsigned int red;
+        theme_unpack(pixel, &red, &green, &blue);
+        unsigned int over = red > navy ? red - navy : 0u;
+        unsigned int grey = THEME_RAIL_GREY + over * (0xffu - THEME_RAIL_GREY) / (0xf8u - navy);
+        picture->rail[i] = pixel == COLOUR_KEY ? pixel : theme_pack(grey, grey, grey);
+    }
+    picture->pixels = picture->rail;
+}
+
 static void theme_read_begin(struct theme_picture *picture, const uint16_t *pixels,
                              unsigned int width, unsigned int height)
 {
@@ -196,6 +261,8 @@ static void theme_read_begin(struct theme_picture *picture, const uint16_t *pixe
     picture->pixels = pixels;
     picture->width = width;
     picture->height = height;
+    if (width == THEME_RAIL_WIDTH && height == THEME_RAIL_HEIGHT &&
+        pixels[0] == THEME_RAIL_NAVY) theme_grey_rail(picture);
 }
 
 /* A key or a row icon painted on a colour from edge to edge, whose drawing may
@@ -224,43 +291,45 @@ static void theme_read_row(struct theme_picture *picture, unsigned int y)
         picture->box[0].right = picture->width - 1u;
         picture->box[0].bottom = picture->height - 1u;
     }
-    for (unsigned int x = 0; x <= picture->width; x++) {
-        int coloured = x < picture->width && theme_coloured(row[x]);
-        if (coloured) { run++; continue; }
+    for (unsigned int x = 0, end; x < picture->width; x = end) {
+        end = theme_same_until(picture, row, x);
+        if (theme_kind_of(row[x]).coloured) {
+            run += end - x;
+            if (end < picture->width) continue;
+            x = end;
+        }
         if (run >= THEME_BOX_MIN_WIDTH && !theme_box_at(picture, x - run, y))
             theme_find_box(picture, y, x - run, x - 1u);
         run = 0u;
     }
-    for (unsigned int x = 0; x < picture->width; x++) {
-        uint16_t pixel = row[x];
-        const struct theme_box *box = picture->boxes ? theme_box_at(picture, x, y) : 0;
+    int boxed = theme_row_boxed(picture, y);
+    for (unsigned int x = 0, end; x < picture->width; x = end) {
+        const struct theme_box *box = boxed ? theme_box_at(picture, x, y) : 0;
         if (box) {
-            x = box->right;
+            end = box->right + 1u;
             deep = 0u;
             continue;
         }
-        if (pixel == COLOUR_KEY) {
-            picture->keyed++;
-            if (x < THEME_PICTURE_WIDTH) picture->column[x] = 0u;
+        end = boxed ? x + 1u : theme_same_until(picture, row, x);
+        struct theme_kind kind = theme_kind_of(row[x]);
+        unsigned int kept = end < THEME_PICTURE_WIDTH ? end : THEME_PICTURE_WIDTH;
+        if (!kind.coloured) {
+            if (row[x] == COLOUR_KEY) picture->keyed += end - x;
+            else {
+                picture->neutral += end - x;
+                picture->greys[kind.level] += end - x;
+                if (end - x == picture->width && picture->across[kind.level] < 0xffu)
+                    picture->across[kind.level]++;
+            }
+            if (x < kept) memset(picture->column + x, 0, kept - x);
             deep = 0u;
             continue;
         }
-        unsigned int red, green, blue;
-        theme_unpack(pixel, &red, &green, &blue);
-        if (theme_spread(red, green, blue) <= THEME_COLOUR_SPREAD) {
-            picture->neutral++;
-            picture->greys[theme_luma(red, green, blue)]++;
-            if (x < THEME_PICTURE_WIDTH) picture->column[x] = 0u;
-            deep = 0u;
-            continue;
-        }
-        unsigned int high = red > green ? red : green;
-        if (blue > high) high = blue;
-        if (high > picture->peak) picture->peak = high;
+        if (kind.level > picture->peak) picture->peak = kind.level;
         /* A dot, a triangle, a level bar: a shape rather than lettering. */
-        if (x < THEME_PICTURE_WIDTH) {
-            if (picture->column[x] < 0xffu) picture->column[x]++;
-            deep = picture->column[x] >= THEME_SHAPE_SIDE ? deep + 1u : 0u;
+        for (unsigned int i = x; i < kept; i++) {
+            if (picture->column[i] < 0xffu) picture->column[i]++;
+            deep = picture->column[i] >= THEME_SHAPE_SIDE ? deep + 1u : 0u;
             if (deep >= THEME_SHAPE_SIDE) picture->solid = 1u;
         }
     }
@@ -277,10 +346,44 @@ static void theme_ramp(struct theme_picture *picture, unsigned int from, unsigne
     }
 }
 
+/* The coloured pixels between two points of the middle row, or of the middle
+ * column: a ring has a thin stroke at both ends and nothing between them. */
+static int theme_crossed(const struct theme_picture *picture, unsigned int step, unsigned int first)
+{
+    unsigned int side = picture->width, inside = 0u, ends = 0u;
+    for (unsigned int i = 0; i < side; i++) {
+        if (!theme_coloured(picture->pixels[first + i * step])) continue;
+        if (i < THEME_RING_EDGE) ends |= 1u;
+        else if (i + THEME_RING_EDGE >= side) ends |= 2u;
+        else inside = 1u;
+    }
+    return ends == 3u && !inside;
+}
+
+/* The COLOR row of TRACK FILTER: eight rings, each the colour it filters. */
+static void theme_find_ring(struct theme_picture *picture)
+{
+    unsigned int side = picture->width, best = 0u, middle = side / 2u;
+    if (side != THEME_RING_SIDE || picture->height != side || picture->keyed ||
+        !theme_crossed(picture, 1u, middle * side) || !theme_crossed(picture, side, middle)) return;
+    for (unsigned int i = 0; i < side * side; i++) {
+        unsigned int channel[3];
+        theme_unpack(picture->pixels[i], &channel[0], &channel[1], &channel[2]);
+        unsigned int spread = theme_spread(channel[0], channel[1], channel[2]);
+        if (spread <= best) continue;
+        best = spread;
+        memcpy(picture->hue, channel, sizeof(channel));
+    }
+    theme_unpack(picture->pixels[middle * side + middle], &picture->paper[0], &picture->paper[1],
+                 &picture->paper[2]);
+    picture->ring = 1u;
+}
+
 /* Every row has been read: decide where each neutral goes.
  *
- * The panel, and any grey that covers a fair part of the picture, goes where a
- * solid fill of that grey goes, so a label never shows its own edges. The
+ * The panel, any grey that covers a fair part of the picture and any dark one
+ * that fills some rows, such as the band of a title, go where a solid fill of
+ * that grey goes, so a label never shows its own edges. The
  * brightest ink is inverted. The greys in between are mostly the soft edges of
  * the lettering, and fall in between. */
 static void theme_read_end(struct theme_picture *picture)
@@ -291,16 +394,23 @@ static void theme_read_end(struct theme_picture *picture)
     for (unsigned int level = 0; level < 256u; level++) {
         unsigned int count = picture->greys[level];
         if (count > picture->greys[panel]) panel = level;
-        if (count * THEME_INK_SHARE < picture->neutral || !count) continue;
+        if (!count || (count < THEME_INK_PIXELS && count * THEME_INK_SHARE < picture->neutral)) continue;
         if (level < darkest) darkest = level;
         brightest = level;
     }
+    /* A dim sign is as dark as a panel, and covers as much of its picture. */
+    int sign = picture->width <= THEME_SIGN_SIDE && picture->height <= THEME_SIGN_SIDE &&
+               !picture->peak && brightest <= THEME_SURFACE_TOP;
     int floating = picture->keyed * THEME_FLOATING_SHARE > picture->width * picture->height;
     if (!picture->neutral) {
         panel = 0u;
         darkest = 0u;
     }
-    if (floating) {
+    if (sign) {
+        panel = 0u;
+        picture->level[0] = (uint8_t)theme_surface(0u);
+        placed[0] = 1u;
+    } else if (floating) {
         /* Lettering with nothing of its own behind it. */
         panel = 0u;
         picture->level[0] = (uint8_t)theme_surface(0u);
@@ -311,7 +421,7 @@ static void theme_read_end(struct theme_picture *picture)
         }
     } else {
         for (unsigned int level = 0; level < 256u; level++)
-            if (level == panel ||
+            if (level == panel || (picture->across[level] >= THEME_BAND_ROWS && level <= THEME_SURFACE_TOP) ||
                 (picture->neutral && picture->greys[level] * THEME_PANEL_SHARE >= picture->neutral)) {
                 picture->level[level] = (uint8_t)theme_surface(level);
                 placed[level] = 1u;
@@ -342,6 +452,30 @@ static void theme_read_end(struct theme_picture *picture)
             theme_ramp(picture, from, level);
             from = level;
         }
+    theme_find_ring(picture);
+    /* The key stays the key, which is as good a first answer as any. */
+    for (unsigned int i = 0; i < THEME_KNOWN_COLOURS; i++)
+        picture->known[i] = picture->made[i] = COLOUR_KEY;
+}
+
+/* A pixel of a ring is its colour over the panel: the same share of the colour
+ * goes over the new panel. The channel the two differ most in tells it. */
+static uint16_t theme_ring_pixel(const struct theme_picture *picture, const unsigned int pixel[3])
+{
+    unsigned int widest = 0u, cover = 0u, channel[3];
+    memcpy(channel, picture->hue, sizeof(channel));
+    for (unsigned int i = 0; i < 3u; i++) {
+        unsigned int hue = picture->hue[i], paper = picture->paper[i], at = pixel[i];
+        unsigned int span = hue > paper ? hue - paper : paper - hue;
+        unsigned int along = hue > paper ? (at > paper ? at - paper : 0u) : (at < paper ? paper - at : 0u);
+        if (span <= widest) continue;
+        widest = span;
+        cover = along >= span ? 0x100u : (along << 8) / span;
+    }
+    theme_ink(channel, THEME_RING_LIGHT);
+    for (unsigned int i = 0; i < 3u; i++)
+        channel[i] = (channel[i] * cover + picture->ground * (0x100u - cover)) >> 8;
+    return theme_pack(channel[0], channel[1], channel[2]);
 }
 
 /* One pixel outside the coloured rectangles. */
@@ -351,6 +485,7 @@ static uint16_t theme_light_pixel(const struct theme_picture *picture, uint16_t 
     if (pixel == COLOUR_KEY)
         return pixel;
     theme_unpack(pixel, &channel[0], &channel[1], &channel[2]);
+    if (picture->ring) return theme_ring_pixel(picture, channel);
     if (theme_spread(channel[0], channel[1], channel[2]) <= THEME_COLOUR_SPREAD) {
         unsigned int level = theme_luma(channel[0], channel[1], channel[2]);
         theme_tone(level, picture->level[level], channel);
@@ -365,18 +500,19 @@ static uint16_t theme_light_pixel(const struct theme_picture *picture, uint16_t 
         channel[i] = (channel[i] << 8) / cover;
         if (channel[i] > 0xffu) channel[i] = 0xffu;
     }
-    if (!picture->solid) theme_ink(channel);
+    if (!picture->solid) theme_ink(channel, THEME_INK_LIGHT);
     for (unsigned int i = 0; i < 3u; i++)
         channel[i] = (channel[i] * cover + picture->ground * (0x100u - cover)) >> 8;
     return theme_pack(channel[0], channel[1], channel[2]);
 }
 
-static void theme_light_row(const struct theme_picture *picture, unsigned int y, uint16_t *out)
+static void theme_light_row(struct theme_picture *picture, unsigned int y, uint16_t *out)
 {
     const uint16_t *row = picture->pixels + y * picture->width;
     uint16_t last = COLOUR_KEY, made = COLOUR_KEY;
+    int boxed = theme_row_boxed(picture, y);
     for (unsigned int x = 0; x < picture->width; x++) {
-        const struct theme_box *box = picture->boxes ? theme_box_at(picture, x, y) : 0;
+        const struct theme_box *box = boxed ? theme_box_at(picture, x, y) : 0;
         if (box) {
             for (; x <= box->right; x++) out[x] = row[x];
             x--;
@@ -384,40 +520,15 @@ static void theme_light_row(const struct theme_picture *picture, unsigned int y,
         }
         if (row[x] != last) {
             last = row[x];
-            made = theme_light_pixel(picture, last);
+            unsigned int slot = (last ^ last >> 7) % THEME_KNOWN_COLOURS;
+            if (picture->known[slot] != last) {
+                picture->made[slot] = theme_light_pixel(picture, last);
+                picture->known[slot] = last;
+            }
+            made = picture->made[slot];
         }
         out[x] = made;
     }
-}
-
-/* One pixel, for a dark room.
- *
- * The mirror of the light conversion, and a narrower one. A pixel with any
- * real colour in it is left alone: only what is already grey is taken down to
- * roughly a third of its brightness, which is what turns the stock chrome
- * black without touching a status colour or a sleeve.
- *
- * The three channels share one multiplier. Read from the disassembly at
- * 0003164c, where the shifts differ per channel but the constant does not.
- */
-static uint16_t theme_pixel_dark(uint16_t pixel)
-{
-    unsigned int green = (unsigned int)(pixel >> 3) & 0xfcu;
-    unsigned int red = (unsigned int)(pixel >> 8) & 0xf8u;
-    unsigned int blue = ((unsigned int)pixel << 3) & 0xffu;
-    unsigned int high = red > green ? red : green;
-    unsigned int low = red > green ? green : red;
-    if (low > blue)
-        low = blue;
-    if (high < blue)
-        high = blue;
-    if (pixel == COLOUR_KEY)
-        return pixel;
-    if (high - low > THEME_DARK_SPREAD)
-        return pixel;
-    return (uint16_t)((((red * THEME_DARK_SCALE) >> 11) & 0x7800u) |
-                      ((blue * THEME_DARK_SCALE) >> 22) |
-                      (((green * THEME_DARK_SCALE) >> 16) & ~0x1fu));
 }
 
 #endif

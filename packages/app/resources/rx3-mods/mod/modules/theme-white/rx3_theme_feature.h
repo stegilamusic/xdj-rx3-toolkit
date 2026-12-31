@@ -8,6 +8,9 @@
 #define RX3_THEME_FEATURE_H
 
 static int theme_enabled;
+/* The drive asks for the player's own dark interface and no switch. Only the
+   plain ground behind the waveform is this module's then. */
+static int theme_dark_only;
 static void (*original_theme_render_pass)(void *manager);
 /* Utility paints exactly one blue cell: the chosen row's name, or its value
    while the value is being changed. 0 until a cell has been seen. */
@@ -23,13 +26,9 @@ static int theme_light_shown;
 static uint8_t *theme_arena;
 static size_t theme_arena_used;
 static unsigned long theme_memory_kb;
-static int theme_run_conversions(void);
-static int theme_requests_pending(void);
 static unsigned int theme_render_active;
-static uint8_t theme_id_done[(STOCK_IMAGE_COUNT + 7u) / 8u];
-static const uint16_t *theme_seen_source[4096];
-static const uint16_t *theme_seen_pixels[4096];
-static unsigned int theme_seen_count;
+/* Set by the first stock picture the player draws. */
+static int theme_player_drew;
 
 static int theme_light_active(void)
 {
@@ -94,10 +93,10 @@ static const struct rx3_text_policy theme_text_policy = {theme_text_remap, theme
 /* The core calls this for solid fills while the light table is shown. A fill
  * goes where the same colour goes in a picture, so a label's own piece of
  * panel meets the panel around it. A fill with a colour in it is carrying
- * meaning, a status or a selection, and is left exactly as it is. */
+ * meaning, a status or a selection, and is left exactly as it is. A thin rule
+ * goes where the frames go: as a surface it would be lost on the ground. */
 static unsigned int theme_fill(unsigned int colour, unsigned int width, unsigned int height)
 {
-    (void)width; (void)height;
     unsigned int channel[3] = {
         (colour >> THEME_FILL_RED_SHIFT & 0x1fu) << 3,
         (colour >> THEME_FILL_GREEN_SHIFT & 0x3fu) << 2,
@@ -105,6 +104,8 @@ static unsigned int theme_fill(unsigned int colour, unsigned int width, unsigned
     };
     if (theme_spread(channel[0], channel[1], channel[2]) > THEME_COLOUR_SPREAD) return colour;
     unsigned int level = theme_luma(channel[0], channel[1], channel[2]);
+    if ((width <= THEME_RULE_WIDTH || height <= THEME_RULE_WIDTH) &&
+        level >= THEME_RULE_LEVEL && level < THEME_FRAME_LEVEL) level = THEME_FRAME_LEVEL;
     theme_tone(level, theme_surface(level), channel);
     uint16_t pixel = theme_pack(channel[0], channel[1], channel[2]);
     return (unsigned int)(pixel >> 11) << THEME_FILL_RED_SHIFT |
@@ -121,7 +122,6 @@ static uint8_t theme_shortcut_swallowed;
  * is how a key press turns into a dropped frame.
  */
 static volatile int theme_toggle_pending;
-static uint64_t theme_arena_wait_deadline_us;
 static unsigned int theme_refresh_pending;
 static unsigned int theme_home_repaint_pending;
 static unsigned int theme_utility_repaint_pending;
@@ -132,20 +132,8 @@ static int theme_last_text_view = -1;
    theme and half in the other, and it is not recoverable without a toggle. */
 static int theme_light_armed;
 static uint64_t theme_start_light_not_before_us;
-/* The start takes the display light once the pictures drawn so far have their
-   light copies, as a switch does. Taken at once, the screen kept dark pieces
-   while they were converted a few at a time, about seventeen seconds for the
-   four hundred of a start. The wait has an end: a deck short of memory turns
-   light all the same. */
-#define THEME_START_WAIT_US 5000000u
-static uint64_t theme_start_deadline_us;
-static int theme_start_ready(void)
-{
-    uint64_t now = monotonic_enough_us();
-    if (!theme_start_deadline_us) theme_start_deadline_us = now + THEME_START_WAIT_US;
-    return now >= theme_start_deadline_us || (theme_seen_count && !theme_requests_pending());
-}
 #include "rx3_theme_utility.h"
+#include "rx3_theme_conversion.h"
 
 /* Watch for SHIFT + SHORTCUT and swallow the SHORTCUT that completes it.
  *
@@ -186,6 +174,17 @@ static void theme_forget_counter_cautions(void)
     ids[1] = 0xffffffffu;
 }
 
+static void theme_refresh_deck_loop(void)
+{
+    if (memcmp((const void *)THEME_DECK_LOOP_CODE, theme_deck_loop_code, 8) ||
+        memcmp((const void *)THEME_DECK_UPDATE, theme_deck_update_guard, 8)) return;
+    for (unsigned int deck = 0; deck < 2u; deck++) {
+        ((volatile uint16_t *)THEME_DECK_LOOP_SIZE)[deck] = THEME_DECK_LOOP_SIZE_MADE;
+        ((volatile uint16_t *)THEME_DECK_LOOP_ARROW)[deck] = THEME_DECK_LOOP_ARROW_MADE;
+        ((void (*)(int))THEME_DECK_UPDATE)((int)deck);
+    }
+}
+
 /* What ui_LIST_BROWSE_Clear does with the window of the lists. */
 static void theme_hide_list_window(void)
 {
@@ -197,6 +196,53 @@ static void theme_hide_list_window(void)
     if (!((int (*)(void *))vtable[THEME_OBJECT_SHOWN_SLOT])(window)) return;
     ((int (*)(void *, int))vtable[THEME_OBJECT_SHOW_SLOT])(window, 0);
     ((void (*)(void *, unsigned int))THEME_REFRESH_OBJECT)(0, THEME_LIST_WINDOW_ID);
+}
+
+/* With INFO open, its rows and its cover. */
+static void theme_refresh_info(void)
+{
+    if (memcmp((const void *)THEME_INFO_UPDATE, theme_info_update_guard, 8)) return;
+    volatile uint8_t *changed = (volatile uint8_t *)THEME_INFO_CHANGED;
+    uint8_t before = *changed;
+    theme_picture_drawn(THEME_INFO_DISC);
+    *changed = THEME_INFO_WRITE | THEME_INFO_NEW_PAGE;
+    ((int (*)(int, int))THEME_INFO_UPDATE)(0, 0);
+    *changed = THEME_INFO_WRITE;
+    ((int (*)(int, int))THEME_INFO_UPDATE)(0, 0);
+    *changed = before;
+}
+
+static void theme_fill_bar(void *window, unsigned int y, unsigned int height, uint32_t colour)
+{
+    ((int (*)(void *, unsigned int, uint32_t))THEME_WINDOW_COLOUR)(window, 1u, colour);
+    ((int (*)(void *, int, int, uint32_t))THEME_WINDOW_FILL)(window, 0, (int)y,
+                                                             THEME_LIST_BAR_WIDTH | height << 16);
+}
+
+/* With a long list open, the bar beside it: a window of its own, which the
+   player draws only when it writes the list. Where the mark stands is
+   ui_ListBrowse_RefreshAll's own sum. */
+static void theme_refresh_list_bar(void)
+{
+    if (*(const uint32_t *)THEME_LIST_BAR_LITERAL != (uint32_t)THEME_LIST_BAR ||
+        memcmp((const void *)THEME_LIST_BAR_CODE, theme_list_bar_code, 8) ||
+        memcmp((const void *)THEME_WINDOW_COLOUR, theme_window_colour_guard, 8) ||
+        memcmp((const void *)THEME_WINDOW_FILL, theme_window_fill_guard, 8)) return;
+    void *window = *(void **)THEME_LIST_BAR;
+    const uint32_t *list = (const uint32_t *)THEME_LIST_STATE;
+    unsigned int rows = list[THEME_LIST_ROWS], first = list[THEME_LIST_FIRST];
+    if (!window || rows <= THEME_LIST_SHOWN) return;
+    unsigned int hidden = rows - THEME_LIST_SHOWN;
+    if (first > hidden) first = hidden;
+    unsigned int top = first * THEME_LIST_BAR_HEIGHT / rows;
+    unsigned int height = THEME_LIST_BAR_HEIGHT - hidden * THEME_LIST_BAR_HEIGHT / rows;
+    if (!height) {
+        height = 1u;
+        top = first * (THEME_LIST_BAR_HEIGHT - 5u) / hidden + 1u;
+    }
+    theme_fill_bar(window, 0u, list[THEME_LIST_KEYBOARD] ? THEME_LIST_BAR_SHORT : THEME_LIST_BAR_HEIGHT,
+                   THEME_LIST_BAR_GROUND);
+    theme_fill_bar(window, top ? top - 1u : 0u, height, THEME_LIST_BAR_MARK);
 }
 
 /* With SHORTCUT open, its ground in the new mode. */
@@ -218,18 +264,100 @@ static unsigned int theme_settle_passes;
    replaced: INFO and the clocks beside it are drawn once more after it. */
 static unsigned int theme_header_repaint_pending;
 
+/* The screen while a switch is under way.
+ *
+ * A switch takes a few passes: the player makes its windows again, each in its
+ * own time, and would show every stage. The screen stays on the last frame of
+ * the old mode until the new one is whole, so one follows the other. The
+ * windows keep their changed areas meanwhile, and nothing is lost. */
+static int (*original_theme_update_screen)(unsigned int layer);
+static int theme_screen_held;
+static uint64_t theme_held_since_us;
+/* The passes a switch takes are over: show it at the end of this one. */
+static unsigned int theme_screen_whole;
+static unsigned int theme_keyboard_passes;
+static unsigned int theme_ground_passes;
+
+static int hooked_theme_update_screen(unsigned int layer)
+{
+    if (theme_screen_held && monotonic_enough_us() - theme_held_since_us < THEME_HOLD_LIMIT_US)
+        return 1;
+    theme_screen_held = 0;
+    return original_theme_update_screen(layer);
+}
+
+static void theme_hold_screen(void)
+{
+    if (!original_theme_update_screen) return;
+    theme_held_since_us = monotonic_enough_us();
+    theme_screen_held = 1;
+}
+
+/* The ground under the windows in the new mode, as DS_HW_ClearScreen makes it
+   but without showing it empty. */
+static void theme_repaint_screen_ground(void)
+{
+    if (memcmp((const void *)THEME_CLEAR_SCREEN, theme_clear_screen_guard, 8) ||
+        memcmp((const void *)THEME_CLEAR_SCREEN_LITERALS, theme_clear_screen_literals, 8) ||
+        memcmp((const void *)THEME_LAYER_COLOUR, theme_layer_colour_guard, 8)) return;
+    for (unsigned int layer = 0; layer < THEME_SCREEN_LAYER_COUNT; layer++) {
+        struct {
+            uint32_t flags, unused;
+            uint16_t width, height;
+            uint32_t mode;
+        } head;
+        uint32_t colour;
+        void *surface;
+        const uint8_t *record = (const uint8_t *)(THEME_SCREEN_LAYERS + layer * THEME_SCREEN_LAYER_STEP);
+        memcpy(&head, record, sizeof(head));
+        memcpy(&colour, record + 0x78u, sizeof(colour));
+        memcpy(&surface, record + 0x80u, sizeof(surface));
+        if (!(head.flags & THEME_SCREEN_LAYER_ACTIVE) || !surface) continue;
+        struct {
+            int x, y;
+            uint16_t width, height;
+        } whole = {0, 0, head.width, head.height};
+        *(volatile uint32_t *)THEME_SCREEN_FILL_COLOUR = colour;
+        *(volatile uint32_t *)THEME_SCREEN_FILL_MODE = head.mode;
+        ((int (*)(void *, const void *))THEME_SCREEN_FILL)(surface, &whole);
+        ((int (*)(unsigned int, unsigned int, uint32_t))THEME_LAYER_COLOUR)(
+            layer, THEME_LAYER_GROUND, colour);
+    }
+}
+
+/* At the end of a pass: everything of the new mode is drawn. */
+static void theme_show_screen(void)
+{
+    if (!theme_screen_whole) return;
+    theme_screen_whole = 0u;
+    theme_repaint_screen_ground();
+    theme_screen_held = 0;
+}
+
+/* A window that goes away leaves on the screen what no other covers. Out of
+   SEARCH that is its keyboard, on the last rows, and it closes once the next
+   screen lies over it. Into INFO it is the top of the waveforms. */
+static void theme_run_leftovers(void)
+{
+    if (theme_keyboard_passes && !--theme_keyboard_passes) {
+        ((void (*)(int))THEME_KEYBOARD_CLEAR)(1);
+        theme_ground_passes = THEME_GROUND_PASSES;
+    } else if (theme_ground_passes && !--theme_ground_passes && !theme_screen_held)
+        theme_repaint_screen_ground();
+}
+
 /* A few passes after a switch, once the reload has drawn and the windows are
    the new ones. */
 static void theme_run_settled(void)
 {
     if (!theme_settle_passes || --theme_settle_passes)
         return;
-    /* Keyed windows show the screen surface where they are transparent,
-       such as the bottom row and the gaps round the deck strips of a list:
-       clear it in the new mode first. */
-    if (!memcmp((const void *)THEME_CLEAR_SCREEN, theme_clear_screen_guard, 8))
-        ((int (*)(void))THEME_CLEAR_SCREEN)();
-    if (theme_view() == 1) {
+    theme_screen_whole = 1u;
+    int view = theme_view();
+    if (view == 1 || view == THEME_INFO_VIEW) theme_refresh_deck_loop();
+    if (view == THEME_INFO_VIEW) theme_refresh_info();
+    theme_refresh_list_bar();
+    if (view == 1) {
         theme_header_repaint_pending = 1u;
         theme_hide_list_window();
     }
@@ -241,36 +369,14 @@ static void theme_run_pending_toggle(void)
     /* An armed start becomes an ordinary toggle request rather than a second
        way of switching. The tab artwork, the image table and the waveform
        palette then move together, through the one path that already does it. */
-    int starting_light = 0;
     if (theme_light_armed && !theme_light_active() &&
-        monotonic_enough_us() >= theme_start_light_not_before_us && theme_start_ready()) {
+        monotonic_enough_us() >= theme_start_light_not_before_us && theme_player_drew &&
+        rx3_framework->images->variants_ready()) {
         theme_light_armed = 0;
-        starting_light = 1;
         __sync_bool_compare_and_swap(&theme_toggle_pending, 0, 1);
         log_line("display mode: the player has painted, taking the display light");
     }
     int request = __atomic_load_n(&theme_toggle_pending, __ATOMIC_SEQ_CST);
-    if ((request == 1 || request == 2) && !starting_light &&
-        !theme_light_active() && !theme_global_dark && theme_requests_pending()) {
-        uint64_t now = monotonic_enough_us();
-        if (!theme_arena_wait_deadline_us)
-            theme_arena_wait_deadline_us = now + 1000000u;
-        /* The watcher allocates after the firmware publishes its image table.
-           Give it a bounded chance before falling back to the stock pixels. */
-        if (!__atomic_load_n(&theme_arena, __ATOMIC_SEQ_CST) &&
-            now < theme_arena_wait_deadline_us)
-            return;
-    }
-    /* During DARK, images drawn on the current screen are converted into the
-       dormant LIGHT table. If a DJ switches before that work is complete,
-       finish it under the still-dark screen before exposing the light one. */
-    if ((request == 1 || request == 2) && !starting_light &&
-        !theme_light_active() && !theme_global_dark &&
-        __atomic_load_n(&theme_arena, __ATOMIC_SEQ_CST) &&
-        __atomic_load_n(&theme_memory_kb, __ATOMIC_SEQ_CST) >= THEME_CONVERT_RESERVE_KB &&
-        theme_requests_pending())
-        return;
-    theme_arena_wait_deadline_us = 0;
     if ((request == 1 || request == 2) &&
         __sync_bool_compare_and_swap(&theme_toggle_pending, request, 3)) {
         /* A request taken while the start is still armed came from the DJ
@@ -279,6 +385,7 @@ static void theme_run_pending_toggle(void)
            find the start still armed and go light again on its own. */
         theme_light_armed = 0;
         int light = !theme_light_active();
+        theme_hold_screen();
         rx3_framework->images->select_variant(light);
         theme_light_shown = light;
         rx3_framework->text->invalidate();
@@ -291,12 +398,13 @@ static void theme_run_pending_toggle(void)
         /* The main screen's ground is painted when the screen is entered and
            never again. Enter it once more, as leaving SHORTCUT does, so the
            ground and the waveform pane edge follow the new mode. */
-        if (theme_view() == 1 &&
-            !memcmp((const void *)THEME_SHOW_SCREEN, theme_show_screen_guard, 8)) {
-            if (!memcmp((const void *)THEME_COUNTER_CLEAR, theme_counter_clear_guard, 8))
-                ((void (*)(void))THEME_COUNTER_CLEAR)();
+        int main_screen = theme_view() == 1 &&
+            !memcmp((const void *)THEME_SHOW_SCREEN, theme_show_screen_guard, 8);
+        if ((main_screen || theme_view() == THEME_INFO_VIEW) &&
+            !memcmp((const void *)THEME_COUNTER_CLEAR, theme_counter_clear_guard, 8))
+            ((void (*)(void))THEME_COUNTER_CLEAR)();
+        if (main_screen)
             ((int (*)(unsigned int))THEME_SHOW_SCREEN)(0u);
-        }
         theme_pane_apply(light);
         theme_home_repaint_pending = light != 0;
         /* The list refresh below draws the track list. Over UTILITY that is
@@ -413,7 +521,15 @@ static unsigned int theme_refresh_home_child(unsigned int target)
 static void theme_refresh_text_for_view(void)
 {
     int view = theme_view();
-    if (view != theme_last_text_view) theme_forget_fields();
+    if (view != theme_last_text_view) {
+        theme_forget_fields();
+        if (view == THEME_INFO_VIEW) theme_ground_passes = THEME_GROUND_PASSES;
+    }
+    if (view == THEME_SEARCH_VIEW)
+        theme_keyboard_passes = 0;
+    else if (theme_last_text_view == THEME_SEARCH_VIEW &&
+             !memcmp((const void *)THEME_KEYBOARD_CLEAR, theme_keyboard_clear_guard, 8))
+        theme_keyboard_passes = THEME_KEYBOARD_PASSES;
     if (view != 7) {
         theme_utility_blue_cell = 0;
         theme_utility_name_refresh_pending = 0;
@@ -424,7 +540,6 @@ static void theme_refresh_text_for_view(void)
     theme_last_text_view = view;
 }
 
-static unsigned int theme_browse_refresh_due;
 static void theme_refresh_utility_name(void *manager)
 {
     unsigned int pending = theme_utility_name_refresh_pending;
@@ -445,24 +560,12 @@ static void hooked_theme_render_pass(void *manager)
 {
     if (theme_render_active) { original_theme_render_pass(manager); return; }
     theme_render_active = 1;
+    theme_show_discs();
     int previous_theme = theme_light_active();
     theme_run_pending_toggle();
     theme_run_settled();
     theme_refresh_text_for_view();
-    int converted = theme_run_conversions();
-    /* A DARK prewarm publishes only into the dormant LIGHT table. It changes
-       no visible pixel, so it must not dirty every native window. */
-    int repaint = (converted && (theme_light_active() || theme_global_dark)) ||
-                  previous_theme != theme_light_active();
-    /* Rail tiles drawn before their conversion was published keep the stock
-       pixels: the dirty-window pass does not reach them. Once nothing is left
-       to convert, ask BROWSE for one native refresh. */
-    if (converted && theme_light_active() &&
-        theme_view() == 3) theme_browse_refresh_due = 1u;
-    if (theme_browse_refresh_due && !theme_requests_pending()) {
-        theme_browse_refresh_due = 0u;
-        theme_refresh_pending = 1u;
-    }
+    int repaint = previous_theme != theme_light_active();
     if (repaint) ((int (*)(void))THEME_DIRTY_WINDOWS)();
     original_theme_render_pass(manager);
     /* A winscape entry consumes the root queue. Draw the independent header
@@ -488,31 +591,40 @@ static void hooked_theme_render_pass(void *manager)
         if (theme_refresh_header()) original_theme_render_pass(manager);
     }
     theme_refresh_utility_name(manager);
+    theme_run_leftovers();
+    theme_show_screen();
     theme_render_active = 0;
 }
 
-#include "rx3_theme_conversion.h"
-static int theme_requests_pending(void)
+/* The player's other two ways to a stock picture, converted like the first. */
+static void (*original_theme_window_image)(void *, int, int, unsigned int);
+static void hooked_theme_window_image(void *window, int x, int y, unsigned int image)
 {
-    if (theme_job.source) return 1;
-    for (unsigned int i = 0; i < sizeof(theme_requested); i++)
-        if (theme_requested[i]) return 1;
-    return 0;
+    if (image - THEME_CUE_LETTER_FIRST >= THEME_CUE_LETTERS) theme_picture_drawn(image);
+    original_theme_window_image(window, x, y, image);
+}
+static void (*original_theme_mark_image)(void *, const void *);
+static void hooked_theme_mark_image(void *render, const void *glyph)
+{
+    uint32_t image;
+    memcpy(&image, (const uint8_t *)glyph + THEME_MARK_IMAGE_ID, sizeof(image));
+    theme_picture_drawn(image);
+    original_theme_mark_image(render, glyph);
 }
 
 /* The one letter the module exports chooses the starting mode. The four are
    distinct states rather than one switch: what the deck shows at the first
    frame, and whether it moves afterwards, are separate questions. l starts
-   light, d runs the global dark remap, w is light once the player has painted,
-   and anything else is dark and switchable from Utility. */
+   light, d is dark and stays dark, w is light once the player has painted, and
+   anything else is dark and switchable from Utility. */
 static void theme_read_mode(const char *theme)
 {
-    theme_global_dark = theme[0] == 'd';
+    theme_dark_only = theme[0] == 'd';
     /* l and w take the same armed toggle at a render boundary; only w waits
        for the player's first paint. l used to log and never switch. */
     theme_light_armed = theme[0] == 'w' || theme[0] == 'l';
-    if (theme_global_dark) {
-        log_line("global dark theme active (sentinel: " THEME_DARK_SENTINEL ")");
+    if (theme_dark_only) {
+        log_line("display mode: dark, and it stays dark");
     } else if (theme[0] == 'w') {
         theme_start_light_not_before_us = monotonic_enough_us() + 1000000u;
         log_line("display mode: light, held back until the player has painted once");
@@ -525,12 +637,16 @@ static void theme_read_mode(const char *theme)
 }
 
 static int theme_starting(void) { return theme_light_armed && !theme_light_active(); }
-static const struct rx3_image_policy theme_policy = {theme_remap_image, theme_fill, theme_starting};
+static const struct rx3_image_policy theme_policy = {theme_picture_drawn, theme_fill, theme_starting};
 
 static int theme_feature_install(void)
 {
     if (!theme_enabled)
         return 0;
+    if (theme_dark_only) {
+        (void)theme_pane_flat(1);
+        return 1;
+    }
     if (memcmp((const void *)THEME_DIRTY_WINDOWS, theme_dirty_windows_guard, 8) ||
         memcmp((const void *)THEME_COMPONENT_MANAGER, theme_component_manager_guard, 8) ||
         memcmp((const void *)THEME_ACTIVE_WINSCAPE, theme_active_winscape_guard, 8)) {
@@ -546,11 +662,20 @@ static int theme_feature_install(void)
         return 0;
     if (!rx3_use_text_policy(&theme_text_policy))
         return 0;
+    if (!rx3_hook(THEME_WINDOW_IMAGE, theme_window_image_guard,
+                  (void *)hooked_theme_window_image, (void **)&original_theme_window_image) ||
+        !rx3_hook(THEME_MARK_IMAGE, theme_mark_image_guard,
+                  (void *)hooked_theme_mark_image, (void **)&original_theme_mark_image))
+        log_line("light theme: the pictures of some notices keep their stock colours");
+    if (!rx3_hook(THEME_UPDATE_SCREEN, theme_update_screen_guard,
+                  (void *)hooked_theme_update_screen, (void **)&original_theme_update_screen))
+        log_line("light theme: a switch shows its steps");
     /* The fill substitution is the theme; the key only turns it on. So a key
        that cannot be watched leaves a working feature with no switch, which is
        worth saying and is not worth refusing the feature over. */
     if (!rx3_on_key(20u, theme_key))
         log_line("light theme: no live switch, SHIFT+SHORTCUT will not toggle it");
+    theme_want_discs();
     theme_inks_install();
     theme_pane_install();
     utility_install_theme_row();
@@ -564,6 +689,13 @@ static int theme_feature_install(void)
 static void theme_feature_remove(void)
 {
     original_theme_render_pass = 0;
+    original_theme_window_image = 0;
+    original_theme_mark_image = 0;
+    original_theme_update_screen = 0;
+    theme_screen_held = 0;
+    theme_screen_whole = 0;
+    theme_keyboard_passes = theme_ground_passes = 0;
+    theme_settle_passes = 0;
     theme_refresh_pending = 0;
     theme_home_repaint_pending = 0;
     theme_header_repaint_pending = 0;
@@ -576,7 +708,6 @@ static void theme_feature_remove(void)
     (void)theme_pane_flat(0);
     theme_inks_remove();
     theme_toggle_pending = 0;
-    theme_arena_wait_deadline_us = 0;
 }
 
 #endif /* RX3_THEME_FEATURE_H */

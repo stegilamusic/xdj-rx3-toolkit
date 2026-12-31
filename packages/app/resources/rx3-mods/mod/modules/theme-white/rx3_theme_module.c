@@ -19,9 +19,9 @@ static uint64_t monotonic_enough_us(void)
 #include "rx3_theme_decl.h"
 #include "rx3_theme_feature.h"
 
-/* The module's own worker: the arena is allocated off the render path, and
-   the dark remap's kill switch is a file. Nothing here touches a table or the
-   display. */
+/* The module's own worker: it maps the arena and, while the deck is dark,
+   converts what has been drawn, off the render path. Nothing here touches a
+   table or the display. */
 static pthread_t theme_worker;
 static int theme_worker_started;
 static volatile int theme_worker_running;
@@ -30,16 +30,9 @@ static void *theme_watch(void *unused)
 {
     (void)unused;
     while (__atomic_load_n(&theme_worker_running, __ATOMIC_SEQ_CST)) {
-        usleep(50000u);
-        theme_prepare_conversion();
-        if (theme_global_dark) {
-            int sentinel = open(THEME_DARK_SENTINEL, O_RDONLY);
-            if (sentinel >= 0) {
-                close(sentinel);
-                theme_global_dark = 0;
-                log_line("theme: rx3-theme.off seen, global remap stopped");
-            }
-        }
+        theme_prepare_arena();
+        /* A breath between two pictures: the player's own work comes first. */
+        usleep(theme_convert_ahead() ? 1000u : 50000u);
     }
     return 0;
 }
@@ -60,6 +53,7 @@ static int theme_start(void)
     if (!theme_enabled) return 0;
     theme_read_mode(theme);
     if (!theme_feature_install()) return 0;
+    if (theme_dark_only) return 1;
     __atomic_store_n(&theme_worker_running, 1, __ATOMIC_SEQ_CST);
     if (pthread_create(&theme_worker, 0, theme_watch, 0)) {
         theme_worker_running = 0;

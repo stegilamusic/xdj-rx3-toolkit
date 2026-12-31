@@ -154,6 +154,16 @@ void *rx3_image_resolve(unsigned int id,void *(*lookup)(unsigned int),const void
     if(id<IMAGE_FIRST || id>=IMAGE_FIRST+IMAGE_LIMIT || !lookup || !base) return 0;
     struct variant *v=&variants[id-IMAGE_FIRST];
     if(!__atomic_load_n(&v->owner,__ATOMIC_SEQ_CST)) return 0;
+    /* Its pixels come from stock pictures, which nobody else may have drawn in
+       this mode. The ground first: preparing one may take the other's place. */
+    uint16_t ground=0;
+    if(v->beside) {
+        rx3_image_drawn(v->beside-1u);
+        const uint8_t *beside=lookup(v->beside-1u);
+        if(!beside) return 0;
+        ground=picture_ground(beside,base);
+    }
+    rx3_image_drawn(v->source);
     const uint8_t *source=lookup(v->source);
     if(!source) return 0;
     uint16_t width,height;
@@ -165,12 +175,9 @@ void *rx3_image_resolve(unsigned int id,void *(*lookup)(unsigned int),const void
     memcpy(v->record,source,44);
     memcpy(&offset,source+0x20,4);
     if(v->beside) {
-        /* The light copy of either picture may come after the other's. */
-        const uint8_t *beside=lookup(v->beside-1u);
-        if(!beside) return 0;
-        uint16_t from=picture_ground(source,base),to=picture_ground(beside,base);
-        if(from!=v->from || to!=v->to) v->ready=0;
-        v->from=from;v->to=to;
+        uint16_t from=picture_ground(source,base);
+        if(from!=v->from || ground!=v->to) v->ready=0;
+        v->from=from;v->to=ground;
     }
     if(v->bitmap_width) {
         width=(uint16_t)v->bitmap_width;height=(uint16_t)v->bitmap_height;
@@ -232,7 +239,18 @@ static const struct rx3_image_policy *policy;
 #define HW_FILL_RECT ((unsigned long)0x001a46dc)
 #define FILL_REGISTER ((unsigned long)0x02459748)
 static const uint8_t hw_fill_rect_guard[8] = {0xf0,0x41,0x2d,0xe9,0x08,0xd0,0x4d,0xe2};
-typedef void (*hw_fill_rect_fn)(void *, const uint8_t *);
+typedef int (*hw_fill_rect_fn)(void *, const uint8_t *);
+/* What it does: sets the colour and fills, with two calls of the DirectFB
+   surface it finds in its target. It leaves the low bits of each channel at
+   zero, which a 16-bit window never notices. The screen has 32 bits, and there
+   a light grey comes out a little darker than the same grey in a window. */
+#define HW_FILL_SURFACE_CODE ((unsigned long)0x001a46e4)
+#define HW_FILL_COLOUR_CODE ((unsigned long)0x001a4730)
+#define HW_FILL_DRAW_CODE ((unsigned long)0x001a4750)
+#define HW_FILL_SURFACE 28u
+#define HW_FILL_COLOUR 84u
+#define HW_FILL_DRAW 148u
+static int fill_widened;
 static struct installed_hook fill_hook;
 static hw_fill_rect_fn original_fill;
 static unsigned int fill_active;
@@ -477,8 +495,29 @@ void rx3_image_drawn(unsigned int image)
     if (current && current->drawn && image < RX3_STOCK_IMAGE_COUNT) current->drawn(image);
 }
 
-static void fill_hooked(void *target, const uint8_t *rect)
+/* The same fill with whole channels, widened as a 16-bit pixel is for the
+   display. 0 leaves it to the player. */
+static int fill_whole(void *target, const uint8_t *rect, unsigned int colour)
 {
+    typedef int (*set_colour_fn)(void *, uint8_t, uint8_t, uint8_t, uint8_t);
+    typedef int (*fill_fn)(void *, int, int, int, int);
+    void *surface = *(void **)((uint8_t *)target + HW_FILL_SURFACE);
+    if (!fill_widened || !surface) return 0;
+    unsigned int blue = colour & 0x1fu, green = colour >> 8 & 0x3fu, red = colour >> 16 & 0x1fu;
+    int corner[2];
+    uint16_t size[2];
+    memcpy(corner, rect, sizeof(corner));
+    memcpy(size, rect + 8u, sizeof(size));
+    return !(*(set_colour_fn *)((uint8_t *)surface + HW_FILL_COLOUR))(
+               surface, (uint8_t)(red << 3 | red >> 2), (uint8_t)(green << 2 | green >> 4),
+               (uint8_t)(blue << 3 | blue >> 2), 0xffu) &&
+           !(*(fill_fn *)((uint8_t *)surface + HW_FILL_DRAW))(surface, corner[0], corner[1],
+                                                              size[0], size[1]);
+}
+
+static int fill_hooked(void *target, const uint8_t *rect)
+{
+    int filled = 0;
     __atomic_add_fetch(&fill_active, 1u, __ATOMIC_SEQ_CST);
     const struct rx3_image_policy *current = __atomic_load_n(&policy, __ATOMIC_SEQ_CST);
     if (current && current->fill && light_selected && rect && !fill_suspended) {
@@ -487,10 +526,14 @@ static void fill_hooked(void *target, const uint8_t *rect)
         memcpy(&width, rect + 8u, 2u);
         memcpy(&height, rect + 10u, 2u);
         unsigned int colour = *fill, wanted = current->fill(colour, width, height);
-        if (wanted != colour) *fill = wanted;
+        if (wanted != colour) {
+            *fill = wanted;
+            filled = target && fill_whole(target, rect, wanted);
+        }
     }
-    original_fill(target, rect);
+    if (!filled) filled = original_fill(target, rect);
     __atomic_sub_fetch(&fill_active, 1u, __ATOMIC_SEQ_CST);
+    return filled;
 }
 
 static int claim_variants(const void *owner, const struct rx3_image_policy *wanted)
@@ -500,6 +543,9 @@ static int claim_variants(const void *owner, const struct rx3_image_policy *want
         original_fill = (hw_fill_rect_fn)install_hook(&fill_hook, HW_FILL_RECT,
                                                       hw_fill_rect_guard, (void *)fill_hooked, (void **)&original_fill);
         if (!original_fill) return 0;
+        fill_widened = *(const uint32_t *)HW_FILL_SURFACE_CODE == 0xe590401cu &&
+                       *(const uint32_t *)HW_FILL_COLOUR_CODE == 0xe594c054u &&
+                       *(const uint32_t *)HW_FILL_DRAW_CODE == 0xe594c094u;
     }
     policy_owner = owner;
     __atomic_store_n(&policy, wanted, __ATOMIC_SEQ_CST);

@@ -885,6 +885,16 @@ void draw_native_box_local(void *render, const void *model,
  * screen this way since the tab strip was first replaced. The model to clone is
  * the pane backdrop the row is painted from, which is already attached to the
  * right renderer, window and subtree. */
+/* Every picture the core lets through or draws itself. A stock one reaches the
+   display mode first, which may have its pixels to prepare. */
+static void draw_native_image(void *render, void *image)
+{
+    uint32_t image_id;
+    memcpy(&image_id, (const uint8_t *)image + 0x44u, sizeof(image_id));
+    rx3_image_drawn(image_id);
+    original_draw_image(render, image);
+}
+
 void draw_native_image_local(void *render, const void *model,
                                     uint8_t target_window,
                                     int x1, int y1, int x2, int y2,
@@ -901,7 +911,7 @@ void draw_native_image_local(void *render, const void *model,
     set_u16(box, 0x1c, (uint16_t)x2);
     set_u16(box, 0x1e, (uint16_t)y2);
     set_u32(box, 0x44, image_id);
-    original_draw_image(render, box);
+    draw_native_image(render, box);
 }
 
 
@@ -911,8 +921,6 @@ static void screen_draw_image(void *render, const void *model,
 {
     uint16_t layer;
     memcpy(&layer, (const uint8_t *)model + 0x10u, sizeof(layer));
-    /* A stock picture reaches the theme like one the player draws itself. */
-    rx3_image_drawn(image_id);
     draw_native_image_local(render, model, (uint8_t)layer, x1, y1, x2, y2, image_id);
 }
 
@@ -1076,7 +1084,7 @@ static void draw_custom_tabs(void *render, const void *image)
     const struct rx3_pad_row *right = row_for_slot(1u);
     uint32_t tab_image = performance_tab_image(left,right,overlay_panel);
     if (!stock_tab_backing_ready || !tab_image) {
-        original_draw_image(render, (void *)image);
+        draw_native_image(render, (void *)image);
         return;
     }
     uint16_t window_layer;
@@ -1090,7 +1098,7 @@ static void draw_custom_tabs(void *render, const void *image)
     set_u16(backing, 0x1a, CUSTOM_TAB_OFFSET_Y);
     set_u16(backing, 0x1c, 190u);
     set_u16(backing, 0x1e, 50u + CUSTOM_TAB_OFFSET_Y);
-    original_draw_image(render, backing);
+    draw_native_image(render, backing);
     custom_tab_draws++;
 }
 
@@ -1286,7 +1294,6 @@ static void hooked_draw_image(void *render, void *image)
        have drawn them. */
     if (!(overlay_panel && is_performance_pad_subtree(window_layer)) &&
         rx3_screen_draw_image(render, image)) return;
-    rx3_image_drawn(image_id);
 
     /* Capture the native 180x50 model, including its renderer/window
        attachment. A status panel replaces STATUS only while it is registered.
@@ -1311,7 +1318,7 @@ static void hooked_draw_image(void *render, void *image)
             uint32_t tab = own_grid ? performance_status_image(status_panel,
                                           overlay_panel,selected_image) : selected_image;
             set_u32(neutral, 0x44, tab);
-            original_draw_image(render, neutral);
+            draw_native_image(render, neutral);
             return;
         }
     }
@@ -1342,7 +1349,7 @@ static void hooked_draw_image(void *render, void *image)
        pad furniture a live panel stands in for, and is dropped. */
     if (overlay_panel && is_performance_pad_subtree(window_layer)) {
         if (image_id == 0x14e9u || image_id == 0x14eau) {
-            original_draw_image(render, image);
+            draw_native_image(render, image);
             /* The row used to wait here for a stock pad label to clone a face
                from. That label is never drawn -- the pad subtree is images --
                so the condition is what it actually needs: artwork for the
@@ -1361,9 +1368,9 @@ static void hooked_draw_image(void *render, void *image)
             uint8_t grounded[0x54];
             memcpy(grounded, image, sizeof(grounded));
             set_u32(grounded, 0x44, fx_number_images[number]);
-            original_draw_image(render, grounded);
+            draw_native_image(render, grounded);
         } else {
-            original_draw_image(render, image);
+            draw_native_image(render, image);
         }
         rx3_screen_after_image(render,image,draw_text_with_policy);
         if (message_display_active && text_template_ready) {
@@ -1419,6 +1426,12 @@ static void hooked_draw_rectangle(void *render, void *rectangle)
     }
     if (!rx3_screen_draw_rectangle(render, rectangle, screen_draw_rectangle))
         screen_draw_rectangle(render, rectangle);
+    if (!RX3_DIAGNOSTIC_ONLY && !ruled && rx3_deck_box_row(window_layer, box, &colour)) {
+        memcpy(place, box, sizeof(box));
+        memcpy(ink, &colour, sizeof(colour));
+        screen_draw_rectangle(render, rectangle);
+        ruled = 1;
+    }
     if (ruled) {
         memcpy(place, stock, sizeof(stock));
         memcpy(ink, &stock_colour, sizeof(stock_colour));
